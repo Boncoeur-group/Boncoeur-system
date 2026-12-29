@@ -57,7 +57,7 @@ async function requireMember(allowedRoles) {
     }
     const memberships = await getMemberships(user.id);
     if (memberships.length === 0) {
-      // Registered, but no parent has let them in yet.
+      // Has a login, but is not in a family.
       window.location.href = "setup.html";
       return null;
     }

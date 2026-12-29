@@ -35,7 +35,6 @@ end $$;
 grant execute on all functions in schema t to authenticated, anon;
 
 select t.make_user(k) from unnest(array['mum', 'dad', 'ann', 'ben', 'guest', 'stranger', 'otherkid', 'early']) k;
-select t.make_user('unconfirmed', false);
 
 -- ---------- Every table is protected ----------
 select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -63,30 +62,30 @@ select throws_ok($$ select public.create_family((select v from tok where k = 'se
 select t.login('stranger');
 select throws_ok($$ select public.create_family((select v from tok where k = 'setup'), 'Second', 'S', 'mother') $$, '42501', null, 'a setup code works once');
 
--- ---------- New users are visitors ----------
+-- ---------- Accounts by invitation only ----------
 reset role;
-select t.make_user('newbie', false);
+select throws_ok($$ select t.make_user('nobody', false); set constraints all immediate $$, '42501', null, 'nobody can register without an invitation');
+set constraints all deferred;
+select t.login('mum');
+select public.create_invitation(t.id('fam'), 'Newbie@test.example', 'kid', 'Newbie', 'other');
+select public.create_invitation(t.id('fam'), 'late@test.example', 'kid', 'Late', 'other');
+select public.create_invitation(t.id('fam'), 'gone@test.example', 'kid', 'Gone', 'other');
+select public.revoke_invitation((select id from invitations where email = 'gone@test.example'));
+reset role;
+update public.invitations set expires_at = now() - interval '1 minute' where email = 'late@test.example';
+select throws_ok($$ select t.make_user('late', false); set constraints all immediate $$, '42501', null, 'nor with an expired one');
+set constraints all deferred;
+select throws_ok($$ select t.make_user('gone', false); set constraints all immediate $$, '42501', null, 'nor with a cancelled one');
+set constraints all deferred;
+select lives_ok($$ select t.make_user('newbie', false); set constraints all immediate $$, 'an invited person can create an account');
+set constraints all deferred;
+select lives_ok($$ select t.make_user('byadmin'); set constraints all immediate $$, 'accounts made with admin rights still work');
+set constraints all deferred;
 update auth.users set email_confirmed_at = now() where id = t.id('u_newbie');
-select results_eq($$ select role, is_active, is_pending from public.family_members where user_id = t.id('u_newbie') $$,
-  $$ values ('visitor', false, true) $$, 'a new user is a visitor, waiting for a parent, whatever role they asked for');
+select is((select count(*)::int from public.family_members where user_id = t.id('u_newbie')), 0, 'an account alone gives no membership');
 select t.login('newbie');
-select is((select count(*)::int from families) + (select count(*)::int from family_members), 0, 'and sees nothing yet');
-update family_members set role = 'parent', is_active = true;
-select t.login('early');
-select lives_ok('select public.request_access()', 'someone who signed up before the family existed can ask to join');
+select is((select count(*)::int from families) + (select count(*)::int from family_members), 0, 'and sees nothing');
 select t.login('mum');
-select is((select count(*)::int from family_members where is_pending and role = 'visitor'), 2, 'parents see who is waiting');
-select lives_ok($$ update family_members set role = 'kid', is_active = true where user_id = t.id('u_newbie') $$, 'a parent lets them in with a role');
-select t.login('newbie');
-select is((select count(*)::int from families), 1, 'which takes effect immediately');
-select t.login('mum');
-update family_members set is_active = false where user_id = t.id('u_newbie');
-update family_members set is_pending = false where user_id = t.id('u_early');
-select t.login('early');
-select public.request_access();
-select t.login('mum');
-select is((select count(*)::int from family_members where is_pending), 0, 'a declined person cannot ask again');
-select is((select count(*)::int from activity_logs where action = 'role_changed'), 1, 'the role change is logged');
 select is((select role from family_members where user_id = t.id('u_mum')), 'parent', 'creator is a parent');
 
 insert into tok select 'dad', public.create_invitation(t.id('fam'), 'DAD@test.example', 'parent', 'Dad', 'father');
@@ -104,6 +103,8 @@ select throws_ok($$ select public.accept_invitation((select v from tok where k =
 select throws_ok($$ select public.accept_invitation('guessed') $$, '22023', null, 'guessed token is refused');
 select throws_ok($$ insert into family_members (family_id, role, full_name) values (t.id('fam'), 'parent', 'S') $$, '42501', null, 'stranger cannot add themselves');
 select throws_ok($$ insert into family_members (family_id, role, full_name, user_id) values (t.id('fam'), 'parent', 'S', t.id('u_stranger')) $$, '42501', null, 'stranger cannot attach their login');
+reset role;
+select t.make_user('unconfirmed', false);
 select t.login('unconfirmed');
 select throws_ok($$ select public.accept_invitation((select v from tok where k = 'unconfirmed')) $$, '42501', null, 'unconfirmed email cannot join');
 

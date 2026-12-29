@@ -25,7 +25,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   document.getElementById("period").addEventListener("change", loadMembers);
   document.getElementById("members").addEventListener("click", onMemberAction);
-  document.getElementById("waiting").addEventListener("click", onWaitingAction);
   document.getElementById("invitations").addEventListener("click", onInvitationAction);
   document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
   await loadMembers();
@@ -52,8 +51,7 @@ async function loadMembers() {
     box.innerHTML = `<p class="error-message">${escapeHtml(friendlyError(error))}</p>`;
     return;
   }
-  renderWaiting(members.filter((m) => m.is_pending));
-  box.innerHTML = members.filter((m) => !m.is_pending).map(memberCardHtml).join("");
+  box.innerHTML = members.map(memberCardHtml).join("");
   refreshIcons();
 }
 
@@ -100,24 +98,6 @@ function renderInvitations() {
         <span><strong>${escapeHtml(i.full_name)}</strong><small>${escapeHtml(i.email)} · ${ROLE_LABELS[i.role]} · expires ${formatDateTime(i.expires_at)}</small></span>
         <button type="button" class="btn-link" data-revoke="${i.id}">Cancel invitation</button></li>`).join("")
     : `<li class="empty-note">No invitations waiting.</li>`;
-}
-
-// People who registered by themselves. They are visitors and see nothing
-// until a parent lets them in.
-function renderWaiting(list) {
-  document.getElementById("waiting-section").hidden = list.length === 0;
-  document.getElementById("waiting").innerHTML = list.map((m) => `<li class="list-row"><span><strong>${escapeHtml(m.full_name)}</strong><small>Registered ${formatDateTime(m.created_at)}</small></span>
-    <span class="waiting-actions"><select aria-label="Role for ${escapeHtml(m.full_name)}">${optionsHtml({ visitor: "Visitor", kid: "Kid", parent: "Parent" })}</select><button type="button" class="btn btn-auto" data-allow="${m.id}">Let in</button><button type="button" class="btn-link" data-decline="${m.id}">Decline</button></span></li>`).join("");
-}
-
-async function onWaitingAction(e) {
-  const { allow, decline } = e.target.dataset;
-  if (!allow && !decline) return;
-  const m = members.find((x) => x.id === (allow || decline));
-  const role = e.target.closest("li").querySelector("select").value;
-  if (allow && role === "parent" && !confirm(`Give ${m.full_name} full parent access, including money and documents?`)) return;
-  await runAction(e.target, () => run(supabaseClient.from("family_members").update(allow ? { role, is_active: true } : { is_pending: false }).eq("id", m.id)));
-  await loadMembers();
 }
 
 async function openMemberDetails(m) {

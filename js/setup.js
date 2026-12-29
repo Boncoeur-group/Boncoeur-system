@@ -1,5 +1,5 @@
-// Shown to anyone who is logged in but has no access yet: they wait for
-// a parent, or create the family with the one-time setup code.
+// Shown to anyone who is logged in but not in a family: they need an
+// invitation, or they create the family with the one-time setup code.
 document.addEventListener("DOMContentLoaded", async () => {
   const user = await getCurrentUser().catch(() => null);
   if (!user) {
@@ -13,9 +13,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : ["Africa/Kigali"];
   if (!zones.includes("Africa/Kigali")) zones.unshift("Africa/Kigali");
   formEl.timezone.innerHTML = zones.map((z) => `<option${z === "Africa/Kigali" ? " selected" : ""}>${escapeHtml(z)}</option>`).join("");
-
-  // Makes sure the parents can see this person waiting.
-  await supabaseClient.rpc("request_access").then(() => {}, () => {});
 
   wireForm(formEl, async (form) => {
     const familyId = await run(supabaseClient.rpc("create_family", {

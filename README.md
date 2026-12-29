@@ -13,8 +13,6 @@ It is plain HTML, CSS and JavaScript with [Supabase](https://supabase.com) for t
 | Documents, Possessions | Manage | Only items marked for kids | No |
 | My Schedule, Petty Cash, Savings, Analytics, Logs | Yes | No | No |
 
-Everything is built and tested on a local Supabase. Putting it online is the next step.
-
 ## Structure
 
 ```
@@ -41,7 +39,7 @@ npx supabase@3.8.0 start -x studio,imgproxy,logflare,vector,supavisor,postgres-m
 npx http-server . -a 127.0.0.1 -p 5500 -c-1
 ```
 
-Then open http://127.0.0.1:5500, create an account, and set up the family with the setup code `local-setup` (it exists only in the local copy). Emails sent by the local copy (confirmations, password resets) appear at http://127.0.0.1:54324.
+Then open http://127.0.0.1:5500, log in as `parent@example.com` with the password `password123`, and set up the family with the setup code `local-setup` (all of these exist only in the local copy). Emails sent by the local copy (confirmations, password resets) appear at http://127.0.0.1:54324.
 
 | Command | What it does |
 |---|---|
@@ -58,7 +56,7 @@ Never edit a migration that has already been applied to production. Add a new on
 - Row Level Security is on for every table and denies by default. The app's own role checks are only for convenience.
 - A role is stored in `family_members`, which only parents can change. A family always keeps at least one active parent.
 - The first parent needs a one-time setup code that only the owner of the database can create.
-- Anyone who registers becomes a waiting visitor and sees nothing until a parent lets them in. A parent can also send an invitation link: it works once, for one confirmed email, with the role the parent chose.
+- Joining is by invitation only, and the database refuses any other new account. An invitation link works once, for one confirmed email, for 7 days, with the role the parent chose. Parents can also create a username login for a child.
 - Task completion is recorded by the database: who ticked it, when, and every later change.
 - Petty cash and savings can't be edited or erased. A correction adds a reversal and a new entry. Balances are always calculated.
 - Photos, videos and documents are in private storage and open through short-lived links.
@@ -82,5 +80,5 @@ Petty cash and general reports have at most 3 pages, savings 25. When there is m
 4. Under Storage settings, check that the upload file size limit is at least 50 MB.
 5. Set up your own SMTP provider there too. Supabase's built-in email is only meant for testing.
 6. Put the project URL and **publishable** key in `js/config.js`. Both are public by design. Never put a secret or `service_role` key in this repository.
-7. In the SQL Editor, run `select private.new_setup_code();`. Create your account in the app and use the code to set up the family. It works once and expires after 7 days.
-8. Import the GitHub repository in Vercel as a static site: framework "Other", no build command, output directory `.`.
+7. In the SQL Editor, run `select private.new_setup_code();`. Create your own account under Authentication > Users > Add user, log in to the app and use the code to set up the family. It works once and expires after 7 days.
+8. Publish the files as a static site. This app uses GitHub Pages: every push to `main` updates it.
