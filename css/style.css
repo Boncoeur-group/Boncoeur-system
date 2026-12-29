@@ -403,3 +403,6 @@ iframe.preview { height: 65dvh; margin-bottom: 10px; }
 
 .viewer:focus { outline: none; }
 .upload-list input { margin-top: 4px; }
+
+.btn-danger { background: #a93226; border-color: #a93226; color: #fff; }
+.btn-danger:hover { background: #8e2a20; border-color: #8e2a20; }

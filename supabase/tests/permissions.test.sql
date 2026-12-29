@@ -320,7 +320,7 @@ select is((select count(*)::int from families) + (select count(*)::int from task
 select t.login('mum');
 select lives_ok($$ update family_members set role = 'visitor' where id = t.id('m_dad') $$, 'one of two parents can be changed');
 select throws_ok($$ update family_members set role = 'kid' where id = t.id('m_mum') $$, '23514', null, 'the last parent cannot be demoted');
-select throws_ok($$ delete from family_members where id = t.id('m_mum') $$, '23514', null, 'or removed');
+select throws_ok($$ delete from family_members where id = t.id('m_mum') $$, '42501', null, 'members cannot be deleted directly');
 
 -- ---------- Repeating tasks ----------
 select t.keep('rep', public.save_repeating_task(t.id('fam'), null, 'Take out rubbish', extract(dow from (now() at time zone 'Africa/Kigali'))::int, t.id('m_ben'), 'chore', null));
@@ -358,6 +358,32 @@ select t.login('mum');
 update member_achievements set status = 'awarded' where status = 'suggested';
 select t.login('ben');
 select is((select count(*)::int from member_achievements), 1, 'until a parent awards it');
+
+-- ---------- Removing a member ----------
+reset role;
+select t.keep('r_ben', (select id from public.family_members where user_id = t.id('u_ben')));
+select t.keep('r_mum', (select id from public.family_members where user_id = t.id('u_mum')));
+insert into public.family_events (id, family_id, title, event_date) values ('00000000-0000-0000-0000-0000000000e1', t.id('fam'), 'Only Ben', current_date), ('00000000-0000-0000-0000-0000000000e2', t.id('fam'), 'Ben and Mum', current_date);
+insert into public.event_participants (event_id, member_id, family_id) values ('00000000-0000-0000-0000-0000000000e1', t.id('r_ben'), t.id('fam')), ('00000000-0000-0000-0000-0000000000e2', t.id('r_ben'), t.id('fam')), ('00000000-0000-0000-0000-0000000000e2', t.id('r_mum'), t.id('fam'));
+create temp table before_removal as select (select count(*) from public.petty_cash_transactions) + (select count(*) from public.savings_transactions) money, (select count(*) from public.activity_logs) logs, (select count(*) from public.tasks where assigned_to = t.id('r_ben')) tasks;
+grant select on before_removal to authenticated;
+select ok((select tasks > 0 from before_removal), 'the child has tasks');
+select t.login('ann');
+select throws_ok($$ select public.remove_member(t.id('r_ben')) $$, '42501', null, 'a kid cannot remove anyone');
+select t.login('stranger');
+select throws_ok($$ select public.remove_member(t.id('r_ben')) $$, '42501', null, 'nor can a stranger');
+select t.login('mum');
+select throws_ok($$ select public.remove_member(t.id('r_mum')) $$, '22023', null, 'a parent cannot remove themselves');
+select lives_ok($$ select public.remove_member(t.id('r_ben')) $$, 'a parent removes a child who has tasks');
+reset role;
+select is((select count(*)::int from auth.users where id = t.id('u_ben')), 0, 'their login is gone');
+select is((select count(*)::int from public.tasks where assigned_to = t.id('r_ben')) + (select count(*)::int from public.family_members where id = t.id('r_ben')), 0, 'and their tasks');
+select results_eq($$ select title from public.family_events where title in ('Only Ben', 'Ben and Mum') $$, array['Ben and Mum'], 'only events of their own are deleted');
+select is((select count(*) from public.petty_cash_transactions) + (select count(*) from public.savings_transactions), (select money from before_removal), 'no money entry is touched');
+select is((select count(*) from public.activity_logs) - (select logs from before_removal), 1::bigint, 'the log gets one line');
+select ok((select description like 'Removed %' and user_id = t.id('u_mum') from public.activity_logs order by id desc limit 1), 'which says who was removed, and by whom');
+select t.login('ben');
+select is((select count(*)::int from families) + (select count(*)::int from family_members), 0, 'an open session of theirs sees nothing');
 
 -- ---------- Whole-family deletion (database owner only) ----------
 reset role;

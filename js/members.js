@@ -76,7 +76,7 @@ function memberCardHtml(m) {
       if (m.role === "kid") actions.push(["login", "Create username"]);
     }
     if (m.is_active && m.username) actions.push(["login", "New password"]);
-    if (!isMe) actions.push(["toggle", m.is_active ? "Deactivate" : "Reactivate"]);
+    if (!isMe) actions.push(["toggle", m.is_active ? "Deactivate" : "Reactivate"], ["remove", "Remove"]);
   }
 
   return `<article class="card member-card${m.is_active ? "" : " is-inactive"}">
@@ -87,7 +87,7 @@ function memberCardHtml(m) {
       ${m.date_of_birth ? `<p class="text-muted">Born ${formatDay(m.date_of_birth)}</p>` : ""}
       ${access}
     </div>
-    ${p && m.role === "kid" ? `<div class="member-stats"><dl><div><dt>Planned</dt><dd>${p.total}</dd></div><div><dt>Completed</dt><dd>${p.completed}</dd></div><div><dt>Pending</dt><dd>${p.pending}</dd></div><div><dt>Overdue</dt><dd>${p.overdue}</dd></div><div><dt>Awards</dt><dd>${p.achievement_count}</dd></div></dl>${progressHtml(p.completion_percent)}</div>` : ""}
+    ${p && m.role === "kid" ? `<div class="member-stats"><dl><div><dt>Planned</dt><dd>${p.total}</dd></div><div><dt>Done</dt><dd>${p.completed}</dd></div><div><dt>Pending</dt><dd>${p.pending}</dd></div><div><dt>Overdue</dt><dd>${p.overdue}</dd></div><div><dt>Awards</dt><dd>${p.achievement_count}</dd></div></dl>${progressHtml(p.completion_percent)}</div>` : ""}
     ${actions.length ? `<div class="card-actions">${actions.map(([a, label]) => `<button type="button" class="btn-link" data-action="${a}" data-id="${m.id}">${label}</button>`).join("")}</div>` : ""}
   </article>`;
 }
@@ -143,7 +143,27 @@ async function onMemberAction(e) {
     const { error } = await supabaseClient.from("family_members").update({ is_active: !m.is_active }).eq("id", m.id);
     if (error) alert(friendlyError(error));
     await loadMembers();
+  } else if (button.dataset.action === "remove") {
+    openRemove(m);
   }
+}
+
+// Removing can't be undone, so the name has to be typed.
+function openRemove(m) {
+  const dialog = openFormDialog({
+    title: `Remove ${m.full_name}?`, submit: "Remove for good",
+    fields: [{ name: "confirm_name", label: `Type "${m.full_name}" to confirm`, required: true, autocomplete: "off" }],
+    onSubmit: async (form) => {
+      const same = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
+      if (same(form.get("confirm_name")) !== same(m.full_name)) throw new Error("The name doesn't match.");
+      await run(supabaseClient.rpc("remove_member", { p_member_id: m.id }));
+      if (m.photo_path) await removeFiles(MEDIA_BUCKET, [m.photo_path]).catch(() => {});
+      await loadMembers();
+    },
+  });
+  dialog.querySelector("form").insertAdjacentHTML("afterbegin", `<p>This can't be undone. It deletes ${m.user_id ? "their login, " : ""}their tasks, achievements, reminders, personal schedule and events that are only for them.</p>
+    <p class="text-muted">Money entries, photos and documents they added stay in the app. To only stop their access and keep everything, use ${m.is_active ? "Deactivate" : "the deactivated state they are in now"} instead.</p>`);
+  dialog.querySelector("[type=submit]").classList.add("btn-danger");
 }
 
 async function onInvitationAction(e) {

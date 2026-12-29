@@ -57,6 +57,7 @@ Never edit a migration that has already been applied to production. Add a new on
 - A role is stored in `family_members`, which only parents can change. A family always keeps at least one active parent.
 - The first parent needs a one-time setup code that only the owner of the database can create.
 - Joining is by invitation only, and the database refuses any other new account. An invitation link works once, for one email, for 7 days, with the role the parent chose. No confirmation email is sent: having the link is the proof, so send it privately. Parents can also create a username login for a child.
+- A parent can deactivate a member (access stops, everything is kept) or remove them for good (their login, tasks, achievements and reminders are deleted; money entries, photos and documents stay).
 - Task completion is recorded by the database: who ticked it, when, and every later change.
 - Petty cash and savings can't be edited or erased. A correction adds a reversal and a new entry. Balances are always calculated.
 - Photos, videos and documents are in private storage and open through short-lived links.
