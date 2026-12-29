@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Family members - Boncoeur Family</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="nav-placeholder"></div>
+  <main class="page-content">
+    <div class="page-head">
+      <div><h1>Family members</h1><p class="text-muted">Everyone in your household.</p></div>
+      <div class="page-actions" id="parent-tools" hidden>
+        <button type="button" class="btn btn-auto btn-secondary" id="add-member-btn">Add without a login</button>
+        <button type="button" class="btn btn-auto" id="invite-btn">Invite someone</button>
+      </div>
+    </div>
+    <section class="card suggestions" id="waiting-section" hidden>
+      <h2>Waiting to be let in</h2>
+      <ul id="waiting"></ul>
+    </section>
+    <div class="toolbar filters"><label>Performance over<select id="period"><option value="7">the last 7 days</option><option value="30" selected>the last 30 days</option><option value="90">the last 3 months</option><option value="365">the last year</option></select></label></div>
+    <div id="members" class="card-grid"><p class="empty-note">Loading...</p></div>
+    <section class="section" id="invitations-section" hidden>
+      <h2>Waiting invitations</h2>
+      <ul id="invitations" class="card"></ul>
+    </section>
+
+    <dialog id="member-dialog" aria-labelledby="member-dialog-title">
+      <h2 id="member-dialog-title">Add a member</h2>
+      <form id="member-form">
+      <input type="hidden" name="id" />
+      <div class="field"><label>Full name<input name="full_name" required maxlength="120" /></label></div>
+      <div class="field"><label>Role<select name="role"><option value="kid">Kid</option><option value="parent">Parent</option><option value="visitor">Visitor</option></select></label></div>
+      <div class="field"><label>Relationship<select name="relationship"><option value="mother">Mother</option><option value="father">Father</option><option value="son">Son</option><option value="daughter">Daughter</option><option value="relative">Relative</option><option value="friend">Friend</option><option value="other">Other</option></select></label></div>
+      <div class="field"><label>Date of birth (optional)<input type="date" name="date_of_birth" /></label></div>
+      <div class="field"><label>Profile picture (optional)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" /></label></div>
+      <div class="dialog-actions"><button type="submit" class="btn">Save</button><button type="button" class="btn btn-secondary" data-close>Cancel</button></div>
+      <p class="form-message" role="status"></p>
+      </form>
+    </dialog>
+
+    <dialog id="invite-dialog" aria-labelledby="invite-dialog-title">
+      <h2 id="invite-dialog-title">Invite someone</h2>
+      <form id="invite-form">
+      <input type="hidden" name="member_id" />
+      <div class="field"><label>Email<input type="email" name="email" required /></label><small>Only this email address can use the invitation.</small></div>
+      <div id="invite-details">
+      <div class="field"><label>Full name<input name="full_name" required maxlength="120" /></label></div>
+      <div class="field"><label>Role<select name="role"><option value="kid">Kid</option><option value="parent">Parent</option><option value="visitor">Visitor</option></select></label></div>
+      <div class="field"><label>Relationship<select name="relationship"><option value="mother">Mother</option><option value="father">Father</option><option value="son">Son</option><option value="daughter">Daughter</option><option value="relative">Relative</option><option value="friend">Friend</option><option value="other">Other</option></select></label></div>
+      </div>
+      <div class="dialog-actions"><button type="submit" class="btn">Create invitation</button><button type="button" class="btn btn-secondary" data-close>Cancel</button></div>
+      <p class="form-message" role="status"></p>
+      </form>
+      <div id="invite-result" class="stack" hidden>
+        <p>Send them this link. It works once and expires in 7 days. You won't be able to see it again.</p>
+        <label class="sr-only" for="invite-link">Invitation link</label>
+        <input id="invite-link" readonly />
+        <button type="button" class="btn" id="copy-link">Copy link</button>
+        <a class="btn btn-secondary" id="invite-whatsapp" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+        <a class="btn btn-secondary" id="invite-email">Send by email</a>
+        <button type="button" class="btn-link" data-close>Done</button>
+      </div>
+    </dialog>
+
+    <dialog id="login-dialog" aria-labelledby="login-dialog-title">
+      <h2 id="login-dialog-title">Create a login</h2>
+      <form id="login-form">
+      <input type="hidden" name="member_id" />
+      <div class="field"><label>Username<input name="username" required minlength="3" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false" /></label><small>Letters, numbers, dots or underscores.</small></div>
+      <div class="field"><label>Password<input type="password" name="password" required minlength="8" autocomplete="new-password" /></label><small>At least 8 characters.</small></div>
+      <div class="dialog-actions"><button type="submit" class="btn">Save login</button><button type="button" class="btn btn-secondary" data-close>Close</button></div>
+      <p class="form-message" role="status"></p>
+      </form>
+    </dialog>
+  </main>
+
+  <!-- Supabase client library, icons, from a CDN (no build step needed) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.544.0/dist/umd/lucide.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/files.js"></script>
+  <script src="js/members.js"></script>
+</body>
+</html>

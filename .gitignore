@@ -1,0 +1,18 @@
+# Separate project, reference only. Never commit it here.
+RuxLog-Platform/
+
+# Secrets
+.env
+.env.*
+!.env.example
+supabase/functions/.env
+
+# Tooling
+node_modules/
+supabase/.temp/
+supabase/.branches/
+.vercel/
+
+# OS / editor
+.DS_Store
+Thumbs.db

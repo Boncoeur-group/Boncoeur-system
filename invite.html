@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Invitation - Boncoeur Family</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="auth-page">
+  <div class="auth-card">
+    <img src="assets/logo.svg" alt="" />
+    <h1 id="invite-title">Family invitation</h1>
+    <p id="invite-subtitle" class="text-muted"></p>
+    <p id="invite-loading">Checking your invitation...</p>
+    <p id="invite-invalid" hidden>This invitation has expired, was cancelled or was already used. Ask a parent for a new one, or <a href="index.html">log in</a>.</p>
+    <form id="invite-signup" hidden>
+      <div class="field"><label>Choose a password<input type="password" name="password" required minlength="8" autocomplete="new-password" /></label><small>At least 8 characters.</small></div>
+      <button type="submit" class="btn">Create account and join</button>
+      <p class="form-message" role="status"></p>
+      <button type="button" id="have-account" class="btn-link">I already have an account</button>
+    </form>
+    <form id="invite-login" hidden>
+      <div class="field"><label>Password<input type="password" name="password" required autocomplete="current-password" /></label></div>
+      <button type="submit" class="btn">Log in and join</button>
+      <p class="form-message" role="status"></p>
+      <button type="button" id="need-account" class="btn-link">I need an account</button>
+    </form>
+    <form id="invite-join" hidden>
+      <button type="submit" class="btn">Join the family</button>
+      <p class="form-message" role="status"></p>
+    </form>
+    <p id="invite-check-email" hidden>Almost there. Open the link we sent to your email, and you'll come back here to join.</p>
+    <div id="invite-wrong-user" hidden>
+      <p>You're logged in with a different email address.</p>
+      <button type="button" id="switch-user" class="btn-link">Switch account</button>
+    </div>
+  </div>
+  </main>
+
+  <!-- Supabase client library, from a CDN (no build step needed) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/invite.js"></script>
+</body>
+</html>

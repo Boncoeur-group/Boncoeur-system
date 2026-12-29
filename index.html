@@ -1,1 +1,35 @@
-<h1>Hello, World!</h1>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Log in - Boncoeur Family</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="auth-page">
+  <div class="auth-card">
+    <img src="assets/logo.svg" alt="" />
+    <h1>Welcome home</h1>
+    <p class="text-muted">Log in to your family.</p>
+    <form id="login-form">
+      <div class="field"><label>Email or username<input name="login" required autocomplete="username" autocapitalize="none" spellcheck="false" /></label></div>
+      <div class="field"><label>Password<input type="password" name="password" required autocomplete="current-password" /></label></div>
+      <button type="submit" class="btn">Log in</button>
+      <p class="form-message" role="status"></p>
+    </form>
+    <p class="auth-links"><a href="forgot-password.html">Forgot password?</a><a href="signup.html">Create an account</a></p>
+  </div>
+  </main>
+
+  <!-- Supabase client library, from a CDN (no build step needed) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>
