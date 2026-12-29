@@ -26,7 +26,7 @@ js/pdf-report.js       PDF reports and their page limits
 js/ledger.js           shared by petty cash and savings
 js/<page>.js           one script per page
 supabase/migrations/   database schema, in order
-supabase/functions/    child-login: creates logins for children without an email
+supabase/functions/    child-login: logins for children without an email; accept-invite: accounts from invitation links
 supabase/tests/        permission tests for every role
 ```
 
@@ -56,7 +56,7 @@ Never edit a migration that has already been applied to production. Add a new on
 - Row Level Security is on for every table and denies by default. The app's own role checks are only for convenience.
 - A role is stored in `family_members`, which only parents can change. A family always keeps at least one active parent.
 - The first parent needs a one-time setup code that only the owner of the database can create.
-- Joining is by invitation only, and the database refuses any other new account. An invitation link works once, for one confirmed email, for 7 days, with the role the parent chose. Parents can also create a username login for a child.
+- Joining is by invitation only, and the database refuses any other new account. An invitation link works once, for one email, for 7 days, with the role the parent chose. No confirmation email is sent: having the link is the proof, so send it privately. Parents can also create a username login for a child.
 - Task completion is recorded by the database: who ticked it, when, and every later change.
 - Petty cash and savings can't be edited or erased. A correction adds a reversal and a new entry. Balances are always calculated.
 - Photos, videos and documents are in private storage and open through short-lived links.
@@ -74,11 +74,11 @@ Petty cash and general reports have at most 3 pages, savings 25. When there is m
    npx supabase@3.8.0 login
    npx supabase@3.8.0 link --project-ref <project-ref>
    npx supabase@3.8.0 db push
-   npx supabase@3.8.0 functions deploy child-login
+   npx supabase@3.8.0 functions deploy child-login accept-invite
    ```
 3. In the Supabase dashboard, under Authentication: keep email confirmation **on**, set the minimum password length to 8, set the Site URL to your live address, and add `https://<your-domain>/**` to the redirect URLs.
 4. Under Storage settings, check that the upload file size limit is at least 50 MB.
-5. Set up your own SMTP provider there too. Supabase's built-in email is only meant for testing.
+5. Set up your own SMTP provider there too. Supabase's built-in email is only meant for testing. Only "Forgot password" needs it.
 6. Put the project URL and **publishable** key in `js/config.js`. Both are public by design. Never put a secret or `service_role` key in this repository.
 7. In the SQL Editor, run `select private.new_setup_code();`. Create your own account under Authentication > Users > Add user, log in to the app and use the code to set up the family. It works once and expires after 7 days.
 8. Publish the files as a static site. This app uses GitHub Pages: every push to `main` updates it.

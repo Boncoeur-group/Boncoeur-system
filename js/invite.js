@@ -2,7 +2,7 @@
 // lets you create an account or log in, and joins the family.
 document.addEventListener("DOMContentLoaded", async () => {
   const token = new URLSearchParams(window.location.search).get("token") || "";
-  const show = (id) => ["invite-loading", "invite-invalid", "invite-signup", "invite-login", "invite-wrong-user", "invite-check-email", "invite-join"]
+  const show = (id) => ["invite-loading", "invite-invalid", "invite-signup", "invite-login", "invite-wrong-user", "invite-join"]
     .forEach((s) => { document.getElementById(s).hidden = s !== id; });
 
   let invitation;
@@ -27,12 +27,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
   wireForm(document.getElementById("invite-signup"), async (form) => {
-    const data = await run(supabaseClient.auth.signUp({
-      email: invitation.email, password: form.get("password"),
-      options: { data: { full_name: invitation.full_name }, emailRedirectTo: window.location.href.split("#")[0] },
-    }));
-    if (data.session) await join();
-    else show("invite-check-email");
+    const { error } = await supabaseClient.functions.invoke("accept-invite", { body: { token, password: form.get("password") } });
+    if (error) {
+      const details = await error.context?.json?.().catch(() => null);
+      if (details?.code === "email_exists") {
+        show("invite-login");
+        showMessage(document.querySelector("#invite-login .form-message"), details.error);
+        return;
+      }
+      throw new Error(details?.error || "The account could not be created. Please try again.");
+    }
+    await run(supabaseClient.auth.signInWithPassword({ email: invitation.email, password: form.get("password") }));
+    await join();
   });
   wireForm(document.getElementById("invite-login"), async (form) => {
     await run(supabaseClient.auth.signInWithPassword({ email: invitation.email, password: form.get("password") }));

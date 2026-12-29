@@ -64,24 +64,15 @@ select throws_ok($$ select public.create_family((select v from tok where k = 'se
 
 -- ---------- Accounts by invitation only ----------
 reset role;
-select throws_ok($$ select t.make_user('nobody', false); set constraints all immediate $$, '42501', null, 'nobody can register without an invitation');
+select throws_ok($$ select t.make_user('nobody', false); set constraints all immediate $$, '42501', null, 'nobody can register by themselves');
 set constraints all deferred;
 select t.login('mum');
 select public.create_invitation(t.id('fam'), 'Newbie@test.example', 'kid', 'Newbie', 'other');
-select public.create_invitation(t.id('fam'), 'late@test.example', 'kid', 'Late', 'other');
-select public.create_invitation(t.id('fam'), 'gone@test.example', 'kid', 'Gone', 'other');
-select public.revoke_invitation((select id from invitations where email = 'gone@test.example'));
 reset role;
-update public.invitations set expires_at = now() - interval '1 minute' where email = 'late@test.example';
-select throws_ok($$ select t.make_user('late', false); set constraints all immediate $$, '42501', null, 'nor with an expired one');
+select throws_ok($$ select t.make_user('newbie', false); set constraints all immediate $$, '42501', null, 'not even with an invited email address, without the link');
 set constraints all deferred;
-select throws_ok($$ select t.make_user('gone', false); set constraints all immediate $$, '42501', null, 'nor with a cancelled one');
+select lives_ok($$ select t.make_user('newbie'); set constraints all immediate $$, 'accounts made with admin rights work');
 set constraints all deferred;
-select lives_ok($$ select t.make_user('newbie', false); set constraints all immediate $$, 'an invited person can create an account');
-set constraints all deferred;
-select lives_ok($$ select t.make_user('byadmin'); set constraints all immediate $$, 'accounts made with admin rights still work');
-set constraints all deferred;
-update auth.users set email_confirmed_at = now() where id = t.id('u_newbie');
 select is((select count(*)::int from public.family_members where user_id = t.id('u_newbie')), 0, 'an account alone gives no membership');
 select t.login('newbie');
 select is((select count(*)::int from families) + (select count(*)::int from family_members), 0, 'and sees nothing');

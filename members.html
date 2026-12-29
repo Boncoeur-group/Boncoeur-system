@@ -43,7 +43,7 @@
       <h2 id="invite-dialog-title">Invite someone</h2>
       <form id="invite-form">
       <input type="hidden" name="member_id" />
-      <div class="field"><label>Email<input type="email" name="email" required /></label><small>Only this email address can use the invitation.</small></div>
+      <div class="field"><label>Email<input type="email" name="email" required /></label><small>They will log in with this email.</small></div>
       <div id="invite-details">
       <div class="field"><label>Full name<input name="full_name" required maxlength="120" /></label></div>
       <div class="field"><label>Role<select name="role"><option value="kid">Kid</option><option value="parent">Parent</option><option value="visitor">Visitor</option></select></label></div>
@@ -53,7 +53,7 @@
       <p class="form-message" role="status"></p>
       </form>
       <div id="invite-result" class="stack" hidden>
-        <p>Send them this link. It works once and expires in 7 days. You won't be able to see it again.</p>
+        <p>Send this link privately: whoever opens it first can join. It works once and expires in 7 days. You won't be able to see it again.</p>
         <label class="sr-only" for="invite-link">Invitation link</label>
         <input id="invite-link" readonly />
         <button type="button" class="btn" id="copy-link">Copy link</button>
