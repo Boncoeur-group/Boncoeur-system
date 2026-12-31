@@ -94,7 +94,7 @@ async function sharePicture(element, filename, caption) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-// ---------- Task and event forms (parents) ----------
+// ---------- Task form (parents) ----------
 
 async function loadHousehold(family) {
   return run(supabaseClient.from("family_members").select("id, full_name, role, user_id, photo_path")
@@ -140,43 +140,6 @@ function openTaskForm({ family, household, task, date, onSaved }) {
         const chosen = form.getAll("assigned_to");
         await run(supabaseClient.from("tasks").insert((chosen.length ? chosen : [null]).map((id) => ({ ...values, family_id: family.id, assigned_to: id }))));
       }
-      await onSaved();
-    },
-  });
-}
-
-async function openEventForm({ family, household, eventId, date, onSaved }) {
-  const event = eventId ? await run(supabaseClient.from("family_events").select("*, event_participants(member_id)").eq("id", eventId).single()) : null;
-  openFormDialog({
-    title: event ? "Edit event" : "Add a family event",
-    submit: "Save event",
-    fields: [
-      { name: "title", label: "Event", value: event?.title, required: true, maxlength: 150 },
-      { name: "event_date", label: "Day", type: "date", required: true, value: event?.event_date || date },
-      { name: "end_date", label: "Last day (optional)", type: "date", value: event?.end_date, hint: "Only for events lasting several days." },
-      { name: "category", label: "Category", type: "select", options: EVENT_CATEGORIES, value: event?.category },
-      { name: "location", label: "Place (optional)", value: event?.location, maxlength: 200 },
-      { name: "participants", label: "Who is taking part", type: "checks", options: Object.fromEntries(household.map((m) => [m.id, m.full_name])), value: event?.event_participants.map((p) => p.member_id), hint: "Leave empty for everyone." },
-      { name: "description", label: "Description (optional)", type: "textarea", value: event?.description, maxlength: 2000 },
-      { name: "is_important", label: "Important event", type: "checkbox", value: event?.is_important, hint: " Shown in reminders a month ahead." },
-    ],
-    onSubmit: async (form) => {
-      const values = {
-        title: form.get("title").trim(), event_date: form.get("event_date"), end_date: form.get("end_date") || null,
-        category: form.get("category"), location: textOrNull(form, "location"), description: textOrNull(form, "description"),
-        is_important: form.has("is_important"),
-      };
-      if (values.end_date && values.end_date < values.event_date) throw new Error("The last day can't be before the first.");
-      let id = event?.id;
-      if (id) await run(supabaseClient.from("family_events").update(values).eq("id", id));
-      else ({ id } = await run(supabaseClient.from("family_events").insert({ ...values, family_id: family.id }).select("id").single()));
-
-      const before = event?.event_participants.map((p) => p.member_id) || [];
-      const after = form.getAll("participants");
-      const removed = before.filter((m) => !after.includes(m));
-      const added = after.filter((m) => !before.includes(m));
-      if (removed.length) await run(supabaseClient.from("event_participants").delete().eq("event_id", id).in("member_id", removed));
-      if (added.length) await run(supabaseClient.from("event_participants").insert(added.map((m) => ({ event_id: id, member_id: m, family_id: family.id }))));
       await onSaved();
     },
   });

@@ -121,8 +121,6 @@ select t.keep('m_otherkid', id) from public.family_members where full_name = 'Ot
 select t.login('mum');
 insert into personal_schedules (family_id, member_id, title, schedule_date) values (t.id('fam'), t.id('m_mum'), 'Mum private', current_date);
 insert into personal_schedules (family_id, member_id, title, schedule_date, is_shared) values (t.id('fam'), t.id('m_mum'), 'Mum shared', current_date, true);
-insert into family_events (family_id, title, event_date) values (t.id('fam'), 'First event', current_date);
-insert into family_events (family_id, title, event_date, is_important) values (t.id('fam'), 'Second event', current_date, true);
 insert into tasks (family_id, assigned_to, title, instructions, planned_date, due_date) values
   (t.id('fam'), t.id('m_ann'), 'Ann chore', 'secret note', current_date, current_date),
   (t.id('fam'), t.id('m_ben'), 'Ben late', null, current_date - 5, current_date - 3),
@@ -136,8 +134,6 @@ select is((select visibility from memories where title = 'Private photo'), 'priv
 select lives_ok($$ insert into memories (family_id, category_id, media_type, storage_path) values (t.id('fam'), t.id('pcat'), 'video', t.id('fam') || '/memories/v.mp4') $$, 'a video needs no title or caption');
 insert into documents (family_id, original_name, display_name, storage_path, mime_type, size_bytes) values (t.id('fam'), 'a.pdf', 'Secret deed', t.id('fam') || '/documents/a.pdf', 'application/pdf', 10);
 insert into documents (family_id, original_name, display_name, storage_path, mime_type, size_bytes, visibility) values (t.id('fam'), 'b.pdf', 'School form', t.id('fam') || '/documents/b.pdf', 'application/pdf', 10, 'kids');
-insert into reminders (family_id, target_member_id, title, remind_on) values
-  (t.id('fam'), t.id('m_ann'), 'Ann reminder', current_date), (t.id('fam'), t.id('m_ben'), 'Ben reminder', current_date), (t.id('fam'), t.id('m_mum'), 'Mum reminder', current_date);
 select is((select count(*)::int from document_categories where family_id = t.id('fam')), 7, 'a new family starts with document categories');
 select t.keep('dcat', id) from document_categories where family_id = t.id('fam') and name = 'Property';
 select t.keep('dcat_kids', id) from document_categories where family_id = t.id('fam') and name = 'School';
@@ -175,8 +171,7 @@ delete from personal_schedules;
 select is((select title from personal_schedules), 'Mum shared', 'dad cannot change or delete mum''s schedule');
 select throws_ok($$ insert into personal_schedules (family_id, member_id, title, schedule_date) values (t.id('fam'), t.id('m_mum'), 'x', current_date) $$, '42501', null, 'dad cannot add to mum''s schedule');
 select is((select count(*)::int from tasks), 4, 'dad sees all children''s tasks');
-select is((select count(*)::int from reminders), 2, 'dad sees the children''s reminders but not mum''s own');
-select is((select count(*)::int from activity_logs where description ilike '%mum private%' or description ilike '%mum reminder%'), 0, 'the log does not reveal mum''s private entries');
+select is((select count(*)::int from activity_logs where description ilike '%mum private%'), 0, 'the log does not reveal mum''s private entries');
 
 -- ---------- Petty cash ----------
 select lives_ok($$ select t.keep('cash1', public.record_petty_cash(t.id('acct'), 'cash_in', 100000, 'Initial', current_date)) $$, 'dad records cash in');
@@ -207,25 +202,20 @@ select t.login('ann');
 select is((select count(*)::int from personal_schedules), 0, 'kid sees no parent schedule');
 select results_eq('select title from tasks order by seq', array['Ann chore', 'Family shopping'], 'kid reads only their own and everyone''s tasks');
 select is((select count(*)::int from public.get_family_schedule(t.id('fam'), current_date - 10, current_date + 10) where item_type = 'task'), 4, 'family schedule shows every child''s tasks');
-select results_eq($$ select title from public.get_family_schedule(t.id('fam'), current_date, current_date) $$, array['First event', 'Second event', 'Ann chore', 'Family shopping'], 'in the order they were created');
+select results_eq($$ select title from public.get_family_schedule(t.id('fam'), current_date, current_date) $$, array['Ann chore', 'Family shopping'], 'in the order they were created');
 select is((select assigned_name from public.get_family_schedule(t.id('fam'), current_date - 10, current_date + 10) where title = 'Ben late'), 'Ben', 'with the child''s name');
 select is((select status from public.get_family_schedule(t.id('fam'), current_date - 10, current_date + 10) where title = 'Ben late'), 'overdue', 'and works out overdue');
 select throws_ok($$ select public.set_task_status(t.id('task_late'), 'completed') $$, '42501', null, 'kid cannot complete a sibling''s task');
 select throws_ok($$ insert into tasks (family_id, assigned_to, title, planned_date, due_date) values (t.id('fam'), t.id('m_ben'), 'x', current_date, current_date) $$, '42501', null, 'kid cannot assign tasks');
-select throws_ok($$ insert into family_events (family_id, title, event_date) values (t.id('fam'), 'x', current_date) $$, '42501', null, 'kid cannot add events');
-update tasks set title = 'hacked'; update family_events set title = 'hacked'; delete from family_events; delete from tasks;
+update tasks set title = 'hacked'; delete from tasks;
 update family_members set role = 'parent'; update memories set visibility = 'visitors'; delete from memories;
 select is((select count(*)::int from petty_cash_transactions) + (select count(*)::int from petty_cash_balances) + (select count(*)::int from petty_cash_ledger), 0, 'kid sees no petty cash');
 select results_eq('select display_name from documents', array['School form'], 'kid sees permitted documents only');
 select results_eq('select name from document_categories', array['School'], 'and only the categories those are in');
 select throws_ok($$ insert into document_categories (family_id, name) values (t.id('fam'), 'Kid') $$, '42501', null, 'kid cannot add a document category');
 delete from document_categories; update document_categories set name = 'Hacked';
-select results_eq('select title from reminders', array['Ann reminder'], 'kid sees only their own reminders');
-select throws_ok($$ insert into reminders (family_id, target_member_id, title, remind_on) values (t.id('fam'), t.id('m_ben'), 'x', current_date) $$, '42501', null, 'kid cannot create reminders');
 select throws_ok($$ insert into documents (family_id, original_name, display_name, storage_path, mime_type, size_bytes) values (t.id('fam'), 'k', 'k', t.id('fam') || '/documents/k.pdf', 'x', 1) $$, '42501', null, 'kid cannot add documents');
 delete from documents; update documents set visibility = 'kids';
-select lives_ok($$ select public.set_reminder_status((select id from reminders), 'completed') $$, 'kid completes their own reminder');
-select is((select count(*)::int from public.get_my_reminders(t.id('fam')) where title like 'Ben%' or title like 'Mum%'), 0, 'the reminder card shows nothing about others');
 select throws_ok($$ select public.record_petty_cash(t.id('acct'), 'cash_in', 1, 'x', current_date) $$, '42501', null, 'kid cannot record petty cash');
 select throws_ok($$ insert into memories (family_id, category_id, title, storage_path, thumb_path) values (t.id('fam'), t.id('pcat'), 'x', t.id('fam') || '/memories/k.jpg', t.id('fam') || '/memories/kt.jpg') $$, '42501', null, 'kid cannot add photos');
 select throws_ok($$ insert into storage.objects (bucket_id, name) values ('family-media', t.id('fam') || '/memories/k.jpg') $$, '42501', null, 'kid cannot upload files');
@@ -243,12 +233,11 @@ select throws_ok($$ select public.set_task_status((select id from tasks where ti
 select is((select count(*)::int from task_history where task_id = t.id('task_ann')), 0, 'or read a sibling''s task history');
 
 reset role;
-select is((select count(*)::int from public.tasks where title = 'hacked') + (select count(*)::int from public.family_events where title = 'hacked'), 0, 'none of the kid''s edits went through');
+select is((select count(*)::int from public.tasks where title = 'hacked'), 0, 'none of the kid''s edits went through');
 select is((select count(*)::int from public.tasks where family_id = t.id('fam')), 4, 'no task was deleted');
 select is((select count(*)::int from public.documents), 2, 'no document was deleted');
 select is((select count(*)::int from public.document_categories where family_id = t.id('fam') and name <> 'Hacked'), 7, 'no document category was changed');
 select is((select count(*)::int from public.documents where visibility = 'kids'), 1, 'no document was opened up');
-select is((select count(*)::int from public.family_events where family_id = t.id('fam')), 2, 'no event was deleted');
 select is((select count(*)::int from public.memories where visibility = 'private'), 2, 'photo visibility did not change');
 select is((select role from public.family_members where id = t.id('m_ann')), 'kid', 'kid did not become a parent');
 
@@ -279,7 +268,8 @@ select is((select original_date from tasks where id = t.id('task_late')), curren
 
 select throws_ok($$ select public.publish_report(t.id('fam'), 'financial', 'Money', current_date, current_date, 'kids') $$, '23514', null, 'financial reports cannot be published');
 select lives_ok($$ select public.publish_report(t.id('fam'), 'activity', 'Kids report', current_date, current_date, 'kids') $$, 'activity report is published to kids');
-select lives_ok($$ select public.publish_report(t.id('fam'), 'family', 'Our month', current_date - 30, current_date, 'visitors') $$, 'family report is published to visitors');
+select throws_ok($$ select public.publish_report(t.id('fam'), 'family', 'Old kind', current_date, current_date, 'visitors') $$, '23514', null, 'the family life report is gone');
+select lives_ok($$ select public.publish_report(t.id('fam'), 'activity', 'Our month', current_date - 30, current_date, 'visitors') $$, 'and one to visitors');
 
 select t.login('ann');
 select is((select count(*)::int from storage.objects where bucket_id = 'family-media'), 4, 'kid can view family photos');
@@ -287,24 +277,21 @@ select is((select count(*)::int from storage.objects where bucket_id = 'family-d
 
 -- ---------- Visitor ----------
 select t.login('guest');
-select is((select count(*)::int from family_events), 0, 'visitor sees no events');
 select throws_ok($$ select * from public.get_family_schedule(t.id('fam'), current_date, current_date) $$, '42501', null, 'nor the family schedule');
-select throws_ok($$ select * from public.get_my_reminders(t.id('fam')) $$, '42501', null, 'nor reminders');
 select is((select count(*)::int from documents) + (select count(*)::int from document_categories) + (select count(*)::int from activity_logs) + (select count(*)::int from task_history) + (select count(*)::int from repeating_tasks) + (select count(*)::int from storage.objects where bucket_id = 'family-documents'), 0, 'nor documents or logs');
 select results_eq('select title from memories', array['Shared photo'], 'visitor sees shared photos only');
 select is((select count(*)::int from storage.objects where bucket_id = 'family-media'), 2, 'visitor reaches only the shared photo''s files');
 select is((select count(*)::int from storage.objects where name like '%/p.jpg'), 0, 'a private photo is unreachable even with its path');
 select results_eq('select title from report_publications', array['Our month'], 'visitor sees visitor reports only');
-select is((select snapshot ? 'important_events' from report_publications), false, 'without event names');
 select is((select count(*)::int from tasks) + (select count(*)::int from personal_schedules) + (select count(*)::int from petty_cash_transactions)
-  + (select count(*)::int from petty_cash_balances) + (select count(*)::int from event_participants), 0, 'visitor sees no private records');
+  + (select count(*)::int from petty_cash_balances), 0, 'visitor sees no private records');
 select results_eq('select full_name from family_members', array['Guest'], 'visitor sees no family member details');
 select throws_ok($$ select * from public.get_member_performance(t.id('fam'), current_date, current_date) $$, '42501', null, 'visitor cannot read performance');
 
 -- ---------- Another family ----------
 select t.login('stranger');
 select is((select count(*)::int from families), 1, 'a parent sees only their own family');
-select is((select count(*)::int from tasks) + (select count(*)::int from family_events) + (select count(*)::int from memories)
+select is((select count(*)::int from tasks) + (select count(*)::int from memories)
   + (select count(*)::int from petty_cash_transactions) + (select count(*)::int from report_publications)
   + (select count(*)::int from documents) + (select count(*)::int from document_categories where family_id = t.id('fam')) + (select count(*)::int from activity_logs where description like '%Mum%')
   + (select count(*)::int from storage.objects where bucket_id in ('family-media', 'family-documents')), 0, 'and nothing from another family');
@@ -346,8 +333,6 @@ select t.login('mum');
 reset role;
 select t.keep('r_ben', (select id from public.family_members where user_id = t.id('u_ben')));
 select t.keep('r_mum', (select id from public.family_members where user_id = t.id('u_mum')));
-insert into public.family_events (id, family_id, title, event_date) values ('00000000-0000-0000-0000-0000000000e1', t.id('fam'), 'Only Ben', current_date), ('00000000-0000-0000-0000-0000000000e2', t.id('fam'), 'Ben and Mum', current_date);
-insert into public.event_participants (event_id, member_id, family_id) values ('00000000-0000-0000-0000-0000000000e1', t.id('r_ben'), t.id('fam')), ('00000000-0000-0000-0000-0000000000e2', t.id('r_ben'), t.id('fam')), ('00000000-0000-0000-0000-0000000000e2', t.id('r_mum'), t.id('fam'));
 create temp table before_removal as select (select count(*) from public.petty_cash_transactions) money, (select count(*) from public.activity_logs) logs, (select count(*) from public.tasks where assigned_to = t.id('r_ben')) tasks;
 grant select on before_removal to authenticated;
 select ok((select tasks > 0 from before_removal), 'the child has tasks');
@@ -361,7 +346,6 @@ select lives_ok($$ select public.remove_member(t.id('r_ben')) $$, 'a parent remo
 reset role;
 select is((select count(*)::int from auth.users where id = t.id('u_ben')), 0, 'their login is gone');
 select is((select count(*)::int from public.tasks where assigned_to = t.id('r_ben')) + (select count(*)::int from public.family_members where id = t.id('r_ben')), 0, 'and their tasks');
-select results_eq($$ select title from public.family_events where title in ('Only Ben', 'Ben and Mum') $$, array['Ben and Mum'], 'only events of their own are deleted');
 select is((select count(*) from public.petty_cash_transactions), (select money from before_removal), 'no money entry is touched');
 select is((select count(*) from public.activity_logs) - (select logs from before_removal), 1::bigint, 'the log gets one line');
 select ok((select description like 'Removed %' and user_id = t.id('u_mum') from public.activity_logs order by id desc limit 1), 'which says who was removed, and by whom');

@@ -15,7 +15,6 @@ const NAV_LINKS = [
   { href: "my-schedule.html", label: "My Schedule", icon: "calendar-check", roles: PARENT },
   { href: "schedule.html", label: "General Schedule", icon: "calendar-days", roles: HOUSEHOLD },
   { href: "tasks.html", label: "Tasks", icon: "list-checks", roles: HOUSEHOLD },
-  { href: "reminders.html", label: "Reminders", icon: "bell-ring", roles: HOUSEHOLD },
   { href: "members.html", label: "Users", icon: "users", roles: HOUSEHOLD },
   { href: "petty-cash.html", label: "Petty Cash", icon: "wallet", roles: PARENT },
   { href: "gallery.html", label: "Gallery", icon: "images", roles: ALL },

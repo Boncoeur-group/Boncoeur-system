@@ -3,7 +3,7 @@
 //
 // Day, week and list views show the generated table; month shows a
 // calendar. Days only, no hours. Entries always keep the order they
-// were created in. Parents also manage events and repeating tasks.
+// were created in. Parents also manage repeating tasks.
 // ==========================================================
 
 document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (session) => {
@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
   document.querySelector(".page-content").innerHTML = `
     <div class="page-head"><div><h1>General schedule</h1><p class="text-muted" id="range-label"></p></div>
       <div class="page-actions">
-        ${parent ? `<button type="button" class="btn btn-auto btn-secondary" id="add-task">Assign a task</button><button type="button" class="btn btn-auto" id="add-event">Add an event</button>` : ""}
+        ${parent ? `<button type="button" class="btn btn-auto" id="add-task">Assign a task</button>` : ""}
       </div></div>
     <div class="toolbar">
       <div class="segmented" role="group" aria-label="View">${["day", "week", "month", "list"].map((v) => `<button type="button" data-view="${v}">${capitalize(v)}</button>`).join("")}</div>
@@ -32,7 +32,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
       <label>Status<select id="f-status">${optionsHtml({ "": "All", pending: "Pending", in_progress: "In progress", completed: "Completed", overdue: "Overdue" })}</select></label>
       ${parent ? `<label class="check"><input type="checkbox" id="f-personal" /><span>Show my personal schedule</span></label>` : ""}
     </div>
-    <p class="legend"><span class="key key-event"></span>Family event <span class="key key-task"></span>Task <span class="key key-birthday"></span>Birthday ${parent ? '<span class="key key-personal"></span>Personal' : ""}</p>
+    <p class="legend"><span class="key key-task"></span>Task <span class="key key-birthday"></span>Birthday ${parent ? '<span class="key key-personal"></span>Personal' : ""}</p>
     <div id="schedule-view"></div>
     <div class="page-actions section"><button type="button" class="btn btn-auto btn-secondary" id="pdf-btn">Download PDF</button></div>
     ${parent ? `<section class="section card" id="repeating"><div class="page-head"><div><h2>Repeating tasks</h2><p class="text-muted">Added once, created every week. Changes apply from tomorrow.</p></div><button type="button" class="btn btn-auto btn-secondary" id="add-repeating">Add a repeating task</button></div><ul id="repeating-list"></ul></section>` : ""}`;
@@ -50,7 +50,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
   };
 
   const visible = () => items.filter((i) =>
-    (!state.member || i.member_id === state.member || i.assigned_name === "Everyone" || (i.item_type === "event" && i.assigned_name.split(", ").includes(household.find((m) => m.id === state.member).full_name)))
+    (!state.member || i.member_id === state.member || i.assigned_name === "Everyone")
     && (!state.status || i.status === state.status));
 
   const startLoad = newestOnly();
@@ -86,14 +86,14 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
       ${rows.map((i) => {
         const heading = i.item_date !== last ? `<tr class="date-row"><th colspan="${parent ? 6 : 5}">${formatDay(i.item_date)}${i.item_date === today ? " · Today" : ""}</th></tr>` : "";
         last = i.item_date;
-        const editable = parent && (i.item_type === "task" || i.item_type === "event");
+        const editable = parent && i.item_type === "task";
         return `${heading}<tr class="row-${i.item_type}">
-          <td data-label="Activity"><span class="activity">${tickBoxHtml(i)}<span><strong>${escapeHtml(i.title)}</strong><small>${capitalize(i.item_type === "personal" ? "personal" : i.category)}${i.location ? ` · ${escapeHtml(i.location)}` : ""}${i.end_date !== i.item_date ? ` · until ${formatDay(i.end_date)}` : ""}</small></span></span></td>
+          <td data-label="Activity"><span class="activity">${tickBoxHtml(i)}<span><strong>${escapeHtml(i.title)}</strong><small>${capitalize(i.item_type === "personal" ? "personal" : i.category)}</small></span></span></td>
           <td data-label="Assigned to">${escapeHtml(i.assigned_name)}</td>
           <td data-label="Status"${i.status ? "" : ' class="blank"'}>${statusPill(i.status) || "-"}</td>
           <td data-label="Completed by"${i.completed_by_name ? "" : ' class="blank"'}>${escapeHtml(i.completed_by_name || "-")}</td>
           <td data-label="Completed"${i.completed_at ? "" : ' class="blank"'}>${i.completed_at ? `${new Date(i.completed_at).toLocaleDateString("en-GB", { timeZone: family.timezone, day: "numeric", month: "short" })}, ${formatClock(i.completed_at, family)}` : "-"}</td>
-          ${parent ? `<td>${editable ? `<button type="button" class="btn-link" data-edit="${i.item_type}" data-id="${i.item_id}">Edit</button>${i.item_type === "event" ? `<button type="button" class="btn-link" data-delete-event="${i.item_id}">Delete</button>` : ""}` : ""}</td>` : ""}</tr>`;
+          ${parent ? `<td>${editable ? `<button type="button" class="btn-link" data-edit="${i.item_id}">Edit</button>` : ""}</td>` : ""}</tr>`;
       }).join("")}</tbody></table></div>`;
   }
 
@@ -127,25 +127,18 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
   document.getElementById("f-personal")?.addEventListener("change", (e) => setState({ personal: e.target.checked }));
 
   wireTicks(viewEl, safeLoad);
-  viewEl.addEventListener("click", async (e) => {
+  viewEl.addEventListener("click", (e) => {
     const day = e.target.closest("[data-day]");
     if (day) return setState({ view: "day", date: day.dataset.day });
     const edit = e.target.closest("[data-edit]");
     if (edit) {
       return runAction(edit, async () => {
-        if (edit.dataset.edit === "event") return openEventForm({ family, household, eventId: edit.dataset.id, onSaved: load });
-        const task = await run(supabaseClient.from("tasks").select("*").eq("id", edit.dataset.id).single());
+        const task = await run(supabaseClient.from("tasks").select("*").eq("id", edit.dataset.edit).single());
         openTaskForm({ family, household, task, onSaved: load });
       });
     }
-    const remove = e.target.closest("[data-delete-event]");
-    if (remove && confirm("Delete this event?")) {
-      await runAction(remove, () => run(supabaseClient.from("family_events").delete().eq("id", remove.dataset.deleteEvent)));
-      safeLoad();
-    }
   });
   document.getElementById("add-task")?.addEventListener("click", () => openTaskForm({ family, household, date: state.date, onSaved: load }));
-  document.getElementById("add-event")?.addEventListener("click", () => openEventForm({ family, household, date: state.date, onSaved: load }));
 
   document.getElementById("pdf-btn").addEventListener("click", () => {
     const [from, to] = range();
@@ -160,7 +153,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
 
   if (parent) await wireRepeating(session, household, safeLoad);
   await load();
-  if (parent && openedWithNew()) openEventForm({ family, household, date: today, onSaved: load });
 }));
 
 // ---------- Repeating tasks ----------

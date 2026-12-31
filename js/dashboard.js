@@ -45,14 +45,13 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
   await ensureRepeating(family);
   const parent = role === "parent";
   page.innerHTML = `${head}${parent ? `<div class="page-actions">
-      <a class="btn btn-auto" href="tasks.html?new"><i data-lucide="plus"></i>Task</a><a class="btn btn-auto btn-secondary" href="schedule.html?new">Event</a>
+      <a class="btn btn-auto" href="tasks.html?new"><i data-lucide="plus"></i>Task</a>
       <a class="btn btn-auto btn-secondary" href="gallery.html?new">Photo</a><a class="btn btn-auto btn-secondary" href="petty-cash.html?new">Expense</a></div>` : ""}</div>
     <div class="stats" id="stats"></div>
     <div class="dashboard">
-      ${dashboardCard("reminders", "Reminders", more("reminders.html"))}
       ${dashboardCard("day", "Generated schedule", more("schedule.html", "Full schedule"))}
       ${parent ? dashboardCard("personal", "My schedule today", more("my-schedule.html")) : dashboardCard("my-tasks", "My open tasks", more("tasks.html"))}
-      ${dashboardCard("birthdays", "Birthdays and important events", more("schedule.html"))}
+      ${dashboardCard("birthdays", "Birthdays", more("schedule.html"))}
     </div>`;
 
   const loadStats = () => fillCard("stats", async (el) => {
@@ -74,10 +73,9 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
 
   await Promise.all([
     loadStats(),
-    fillCard("reminders", (el) => renderReminderCard(el, session)),
     fillCard("day", (el) => renderDayCard(el, session, today)),
     fillCard("birthdays", async (el) => {
-      const items = (await loadSchedule(family, today, toDateString(addDays(familyToday(family), 60)))).filter((i) => i.is_important).slice(0, 5);
+      const items = (await loadSchedule(family, today, toDateString(addDays(familyToday(family), 60)))).filter((i) => i.item_type === "birthday").slice(0, 5);
       el.innerHTML = items.length ? `<ul>${items.map((i) => `<li class="list-row"><span><strong>${escapeHtml(i.title)}</strong><small>${formatDay(i.item_date)}</small></span></li>`).join("")}</ul>` : '<p class="empty-note">None in the next 60 days.</p>';
     }),
     parent && fillCard("personal", async (el) => {

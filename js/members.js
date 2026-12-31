@@ -157,7 +157,7 @@ function openRemove(m) {
       await loadMembers();
     },
   });
-  dialog.querySelector("form").insertAdjacentHTML("afterbegin", `<p>This can't be undone. It deletes ${m.user_id ? "their login, " : ""}their tasks, reminders, personal schedule and events that are only for them.</p>
+  dialog.querySelector("form").insertAdjacentHTML("afterbegin", `<p>This can't be undone. It deletes ${m.user_id ? "their login, " : ""}their tasks and personal schedule.</p>
     <p class="text-muted">Money entries, photos and documents they added stay in the app. To only stop their access and keep everything, use ${m.is_active ? "Deactivate" : "the deactivated state they are in now"} instead.</p>`);
   dialog.querySelector("[type=submit]").classList.add("btn-danger");
 }

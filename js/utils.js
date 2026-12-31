@@ -127,7 +127,6 @@ function labelsFrom(values) {
 }
 
 const TASK_CATEGORIES = labelsFrom(["chore", "homework", "reading", "health", "faith", "errand", "other"]);
-const EVENT_CATEGORIES = labelsFrom(["meeting", "church", "trip", "birthday", "cleaning", "celebration", "appointment", "other"]);
 const STATUS_LABELS = { pending: "Pending", in_progress: "In progress", completed: "Completed", overdue: "Overdue", cancelled: "Cancelled" };
 
 function statusPill(status) {

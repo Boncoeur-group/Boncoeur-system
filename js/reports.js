@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
   let report = null;
   document.querySelector(".page-content").innerHTML = `
     <div class="page-head"><div><h1>Reports</h1><p class="text-muted">${parent ? "Create, print, save or publish a report." : "Reports the parents have published."}</p></div></div>
-    ${parent ? `<div class="toolbar filters no-print"><label>Report<select id="f-kind">${optionsHtml({ activity: "Activities", family: "Family life", financial: "Money (parents only)" })}</select></label>
+    ${parent ? `<div class="toolbar filters no-print"><label>Report<select id="f-kind">${optionsHtml({ activity: "Activities", financial: "Money (parents only)" })}</select></label>
       <label>Period<select id="f-period">${optionsHtml(PERIODS, "month")}</select></label></div>
     <section class="card report" id="report"></section>
     <div class="page-actions section no-print"><button type="button" class="btn btn-auto" id="pdf">Download PDF</button><button type="button" class="btn btn-auto btn-secondary" id="print">Print</button><button type="button" class="btn btn-auto btn-secondary" id="publish">Publish</button></div>` : ""}
@@ -25,8 +25,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
   const facts = (pairs) => `<dl class="facts">${pairs.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>`;
   function snapshotPairs(r) {
     const s = r.snapshot;
-    if (r.kind === "activity") return [["Planned activities", s.planned], ["Completed", s.completed], ["Pending", s.pending], ["Overdue", s.overdue], ["Completion rate", s.planned ? `${Math.round((100 * s.completed) / s.planned)}%` : "-"]];
-    return [...s.events_by_month.map((m) => [`Events in ${monthLabel(m.month)}`, m.count]), ...(s.important_events || []).map((e) => [formatDay(e.date), e.title])];
+    return [["Planned activities", s.planned], ["Completed", s.completed], ["Pending", s.pending], ["Overdue", s.overdue], ["Completion rate", s.planned ? `${Math.round((100 * s.completed) / s.planned)}%` : "-"]];
   }
   let published = [];
   async function loadPublished() {
@@ -64,23 +63,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
         sections: [{ title: "Members", head: ["Member", "Planned", "Completed", "Pending", "Overdue", "Completion"], rows: performance.filter((p) => names[p.member_id] && p.total > 0).map((p) => [names[p.member_id], p.total, p.completed, p.pending, p.overdue, `${p.completion_percent}%`]) }],
         head: ["Planned day", "Activity", "Assigned to", "Status", "Completed by"],
         rows: tasks.map((t) => ({ date: t.original_date, cells: [pdfDate(t.original_date), t.title, t.assigned_to ? names[t.assigned_to] || "Inactive member" : "Everyone", STATUS_LABELS[t.display_status], t.completed_by_name ? `${t.completed_by_name}, ${pdfDate(familyDate(t.completed_at, family))}` : "-"] })),
-      };
-    },
-    async family() {
-      const [events, household] = await Promise.all([
-        fetchAll(() => supabaseClient.from("family_events").select("*, event_participants(member_id)").eq("family_id", family.id).gte("event_date", from.value).lte("event_date", to.value).order("event_date").order("seq")),
-        loadHousehold(family)]);
-      const months = {};
-      events.forEach((e) => { months[e.event_date.slice(0, 7)] = (months[e.event_date.slice(0, 7)] || 0) + 1; });
-      const names = Object.fromEntries(household.map((m) => [m.id, m.full_name]));
-      const who = (e) => e.event_participants.map((p) => names[p.member_id]).filter(Boolean).join(", ") || "Everyone";
-      return {
-        title: "Family Life Report",
-        summary: [["Family events", events.length], ["Important events", events.filter((e) => e.is_important).length]],
-        sections: [{ title: "Events by month", head: ["Month", "Events"], rows: Object.entries(months).map(([m, n]) => [monthLabel(m), n]) },
-          { title: "Participation", head: ["Member", "Events taking part"], rows: household.map((m) => [m.full_name, events.filter((e) => !e.event_participants.length || e.event_participants.some((p) => p.member_id === m.id)).length]) }],
-        head: ["Date", "Type", "What", "Who"],
-        rows: events.map((e) => ({ date: e.event_date, cells: [pdfDate(e.event_date), e.is_important ? "Important event" : "Event", e.title, who(e)] })),
       };
     },
     async financial() {

@@ -1,6 +1,6 @@
 # Boncoeur Family
 
-A private family management app: schedules, children's tasks, reminders, petty cash, photos and videos, documents, reports and analytics, with separate access for parents, kids and visitors.
+A private family management app: schedules, children's tasks, petty cash, photos and videos, documents, reports and analytics, with separate access for parents, kids and visitors.
 
 It is plain HTML, CSS and JavaScript with [Supabase](https://supabase.com) for the database, login and file storage. There is no build step.
 
@@ -9,7 +9,7 @@ It is plain HTML, CSS and JavaScript with [Supabase](https://supabase.com) for t
 | Page | Parent | Kid | Visitor |
 |---|---|---|---|
 | Dashboard, Gallery, Reports | All | Family content, published reports | Only what is shared with visitors |
-| General Schedule, Tasks, Reminders, Users | Manage | View, and tick their own and "Everyone" tasks | No |
+| General Schedule, Tasks, Users | Manage | View, and tick their own and "Everyone" tasks | No |
 | Documents | Manage | Only documents marked for kids | No |
 | My Schedule, Petty Cash, Analytics, Logs | Yes | No | No |
 
@@ -56,7 +56,7 @@ Never edit a migration that has already been applied to production. Add a new on
 - A role is stored in `family_members`, which only parents can change. A family always keeps at least one active parent.
 - The first parent needs a one-time setup code that only the owner of the database can create.
 - Joining is by invitation only, and the database refuses any other new account. An invitation link works once, for one email, for 7 days, with the role the parent chose. No confirmation email is sent: having the link is the proof, so send it privately. Parents can also create a username login for a child.
-- A parent can deactivate a member (access stops, everything is kept) or remove them for good (their login, tasks and reminders are deleted; money entries, photos and documents stay).
+- A parent can deactivate a member (access stops, everything is kept) or remove them for good (their login, tasks and personal schedule are deleted; money entries, photos and documents stay).
 - Task completion is recorded by the database: who ticked it, when, and every later change.
 - Petty cash can't be edited or erased. A correction adds a reversal and a new entry. Balances are always calculated.
 - Photos, videos and documents are in private storage and open through short-lived links.

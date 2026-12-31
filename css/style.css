@@ -137,14 +137,10 @@ input[readonly] { background: var(--bg); }
 .pill { display: inline-block; margin-top: 8px; padding: 2px 10px; border-radius: 99px; background: #ebe6dc; font-size: 0.82rem; font-weight: 600; }
 .pill-ok { background: var(--primary-soft); color: var(--primary-dark); }
 .pill-warn { background: var(--accent-soft); color: #7a3f1c; }
-.list-row, .schedule-item { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.list-row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .list-row { justify-content: space-between; }
-.list-row:last-child, .schedule-item:last-child { border-bottom: 0; }
-.list-row small, .schedule-item small { display: block; }
-.schedule-when { flex: none; width: 140px; font-size: 0.92rem; }
-.schedule-item > span:last-child { padding-left: 14px; border-left: 4px solid var(--primary); }
-.schedule-item.item-task > span:last-child { border-color: var(--accent); }
-.schedule-item.item-birthday > span:last-child { border-color: #b99a3e; }
+.list-row:last-child { border-bottom: 0; }
+.list-row small { display: block; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0; }
 .facts dt { color: var(--text-muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
@@ -172,8 +168,6 @@ dialog h2 { margin-bottom: 18px; }
 }
 @media (max-width: 560px) {
   .page-actions, .page-actions .btn { width: 100%; }
-  .schedule-item { gap: 12px; }
-  .schedule-when { width: 104px; }
   .list-row { flex-wrap: wrap; gap: 4px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -201,8 +195,8 @@ details > summary { padding: 10px 0; color: var(--primary); font-weight: 600; cu
 .tick { flex: none; width: 24px; min-height: 24px; height: 24px; margin: 0; accent-color: var(--primary); cursor: pointer; }
 .tick:disabled { cursor: not-allowed; }
 .status-completed { background: var(--primary-soft); color: var(--primary-dark); }
-.status-overdue, .kind-overdue { background: #f6dfdc; color: #8c2a23; }
-.status-in_progress, .kind-due_soon, .kind-to_verify, .kind-important { background: var(--accent-soft); color: #7a3f1c; }
+.status-overdue { background: #f6dfdc; color: #8c2a23; }
+.status-in_progress { background: var(--accent-soft); color: #7a3f1c; }
 .list-row .pill { margin: 0; }
 .list-row .plain-link .pill { margin-right: 8px; }
 
@@ -230,6 +224,11 @@ a.stat:hover { border-color: var(--primary); }
 .stat-main { background: var(--primary); border-color: var(--primary); color: #fff; }
 .stat-main span { color: #dfe9e4; }
 .dashboard, .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+/* The tall schedule card takes the left side; the others stack beside it. */
+@media (min-width: 901px) {
+  .dashboard:has(#day) { grid-template-rows: auto 1fr; }
+  .dashboard > :has(> #day) { grid-row: span 2; }
+}
 .thumb-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .thumb { display: grid; place-items: center; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #ebe6dc; color: var(--text-muted); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -251,7 +250,6 @@ a.stat:hover { border-color: var(--primary); }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; color: var(--text-muted); font-size: 0.88rem; }
 .key { width: 14px; height: 14px; border-radius: 4px; }
 .key:not(:first-child) { margin-left: 10px; }
-.key-event { background: #bcd3c9; }
 .key-task { background: #ecc9ad; }
 .key-birthday { background: #ead9a0; }
 .key-personal { background: #c5cfe0; }
@@ -268,7 +266,6 @@ a.stat:hover { border-color: var(--primary); }
 .data-table .pill { margin: 0; }
 .activity { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
 .activity small { display: block; }
-.row-event td:first-child { box-shadow: inset 4px 0 #8fb3a4; }
 .row-task td:first-child { box-shadow: inset 4px 0 #d99b6c; }
 .row-birthday td:first-child { box-shadow: inset 4px 0 #cdb04a; }
 .row-personal td:first-child { box-shadow: inset 4px 0 #8a9cbd; }
