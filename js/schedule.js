@@ -1,5 +1,5 @@
 // ==========================================================
-// Boncoeur Family — Family Schedule (parents and kids)
+// Boncoeur Family — General Schedule (parents and kids)
 //
 // Day, week and list views show the generated table; month shows a
 // calendar. Days only, no hours. Entries always keep the order they
@@ -16,7 +16,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
   await ensureRepeating(family);
 
   document.querySelector(".page-content").innerHTML = `
-    <div class="page-head"><div><h1>Family schedule</h1><p class="text-muted" id="range-label"></p></div>
+    <div class="page-head"><div><h1>General schedule</h1><p class="text-muted" id="range-label"></p></div>
       <div class="page-actions">
         ${parent ? `<button type="button" class="btn btn-auto btn-secondary" id="add-task">Assign a task</button><button type="button" class="btn btn-auto" id="add-event">Add an event</button>` : ""}
       </div></div>
@@ -152,7 +152,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
     // Personal entries stay out of a sheet that may go on the fridge.
     const rows = visible().filter((i) => i.item_type !== "personal");
     buildReport({
-      title: "Family Schedule", family, from, to, maxPages: 3, groupByDate: true,
+      title: "General Schedule", family, from, to, maxPages: 3, groupByDate: true,
       head: ["Scheduled day", "Activity", "Assigned to", "Status", "Completed by", "Completion time"],
       rows: rows.map((i) => ({ date: i.item_date, cells: [`${weekdayName(i.item_date)} ${pdfDate(i.item_date)}`, i.title, i.assigned_name, STATUS_LABELS[i.status] || "-", i.completed_by_name || "-", i.completed_at ? formatClock(i.completed_at, family) : "-"] })),
     }).save(`family-schedule-${from}.pdf`);

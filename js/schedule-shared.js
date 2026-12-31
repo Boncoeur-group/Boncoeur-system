@@ -3,7 +3,7 @@
 //
 // The generated schedule: one day at a time, in the order entries were
 // created, with who completed each task and when. Used on the dashboard
-// (day card, shareable as a picture) and the Family Schedule page.
+// (day card, shareable as a picture) and the General Schedule page.
 // ==========================================================
 
 async function loadSchedule(family, from, to) {

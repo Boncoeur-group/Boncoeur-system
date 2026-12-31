@@ -1,7 +1,8 @@
 // ==========================================================
 // Boncoeur Family — Gallery (photos and videos)
 //
-// Ten per page, newest upload first. Parents upload, edit and delete.
+// Ten per page, newest upload first; the "Show" list picks a category,
+// an album or everything. Parents upload, edit and delete.
 // Kids see everything, visitors only what is shared with them; the
 // database and the file storage both enforce that.
 // ==========================================================
@@ -14,31 +15,39 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
   const state = { page: 1, search: "" };
   let items = [];
   let urls = {};
-  let categories = [];
   let albums = [];
   let total = 0;
 
   document.querySelector(".page-content").innerHTML = `
     <div class="page-head"><div><h1>Gallery</h1><p class="text-muted" id="count"></p></div>
-      ${parent ? '<div class="page-actions"><button type="button" class="btn btn-auto btn-secondary" id="organise">Albums and categories</button><button type="button" class="btn btn-auto" id="upload">Upload</button></div>' : ""}</div>
+      ${parent ? `<div class="page-actions"><button type="button" class="btn btn-auto" id="upload">Upload</button><button type="button" class="btn btn-auto btn-secondary" id="manage">Categories</button><button type="button" class="btn btn-auto btn-secondary" id="albums">Albums</button></div>` : ""}</div>
     <div class="toolbar filters">
+      <label>Show<select id="f-show"></select></label>
       <label>Search<input type="search" id="f-search" placeholder="Caption, place, album or category" /></label>
     </div>
     <div class="masonry" id="media"></div><div id="pages"></div>`;
   const grid = document.getElementById("media");
+  const show = document.getElementById("f-show");
+  // Albums share the "Show" list with the categories.
+  const albumChoice = (id) => `album:${id}`;
+  const shownAlbum = () => albums.find((a) => albumChoice(a.id) === show.value);
 
-  async function loadLists() {
-    [categories, albums] = await Promise.all([
-      run(supabaseClient.from("photo_categories").select("*").eq("family_id", family.id).order("created_at").order("name")),
-      run(supabaseClient.from("albums").select("*").eq("family_id", family.id).order("title")),
-    ]);
+  async function loadAlbums() {
+    albums = await run(supabaseClient.from("albums").select("*").eq("family_id", family.id).order("title"));
   }
+  await loadAlbums();
+  const categories = await categoryList({
+    family, table: "photo_categories", select: show, all: "All photos and videos", onChange: () => load(),
+    extra: () => ({ Albums: Object.fromEntries(albums.map((a) => [albumChoice(a.id), a.title])) }),
+  });
 
   async function fetchItems(page) {
     const text = searchPattern(state.search);
-    const inCategories = keysMatching(Object.fromEntries(categories.map((c) => [c.id, c.name])), state.search);
-    const inAlbums = keysMatching(Object.fromEntries(albums.map((a) => [a.id, a.title])), state.search);
-    let query = supabaseClient.from("memories").select(inAlbums.length ? "*, album_memories(album_id)" : "*", { count: "exact" }).eq("family_id", family.id);
+    const inCategories = categories.matching(state.search);
+    const inAlbums = show.value ? [] : keysMatching(Object.fromEntries(albums.map((a) => [a.id, a.title])), state.search);
+    const album = shownAlbum();
+    let query = supabaseClient.from("memories").select(album ? "*, album_memories!inner(album_id)" : inAlbums.length ? "*, album_memories(album_id)" : "*", { count: "exact" }).eq("family_id", family.id);
+    query = album ? query.eq("album_memories.album_id", album.id) : categories.filter(query);
     if (inAlbums.length) query = query.in("album_memories.album_id", inAlbums);
     if (text) query = query.or(`title.ilike.%${text}%,caption.ilike.%${text}%,location.ilike.%${text}%${inCategories.length ? `,category_id.in.(${inCategories})` : ""}${inAlbums.length ? ",album_memories.not.is.null" : ""}`);
     return fetchPage(query.order("uploaded_at", { ascending: false }).order("id"), page);
@@ -86,7 +95,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
         <button type="button" class="icon-btn viewer-prev" data-v="prev" aria-label="Previous"${position === 1 ? " disabled" : ""}><i data-lucide="chevron-left"></i></button>
         <button type="button" class="icon-btn viewer-next" data-v="next" aria-label="Next"${position === total ? " disabled" : ""}><i data-lucide="chevron-right"></i></button>
         <div class="viewer-info">${m.title ? `<h2>${escapeHtml(m.title)}</h2>` : ""}${m.caption ? `<p>${escapeHtml(m.caption)}</p>` : ""}
-          <p class="viewer-meta">${escapeHtml(categories.find((c) => c.id === m.category_id)?.name || "")} · Uploaded ${formatDateTime(m.uploaded_at)}${m.original_date ? ` · Taken ${formatDay(m.original_date)}` : ""}${m.location ? ` · ${escapeHtml(m.location)}` : ""}</p>
+          <p class="viewer-meta">${escapeHtml(categories.name(m.category_id))} · Uploaded ${formatDateTime(m.uploaded_at)}${m.original_date ? ` · Taken ${formatDay(m.original_date)}` : ""}${m.location ? ` · ${escapeHtml(m.location)}` : ""}</p>
           ${parent ? `<p class="viewer-meta">${VISIBILITY[m.visibility]} <button type="button" class="btn-link" data-v="edit">Edit</button><button type="button" class="btn-link" data-v="delete">Delete</button></p>` : ""}</div>`;
       refreshIcons();
       dialog.focus(); // the button just used was redrawn; keep the arrow keys working
@@ -131,13 +140,13 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
   }
 
   const sharedFields = (m) => [
-    { name: "category_id", label: "Category", type: "select", options: Object.fromEntries(categories.map((c) => [c.id, c.name])), value: m?.category_id || categories.find((c) => c.name === "General Gallery")?.id },
+    { name: "category_id", label: "Category", type: "select", options: categories.options(), value: m ? m.category_id || "" : categories.current() },
     { name: "visibility", label: "Who can see it", type: "select", options: VISIBILITY, value: m?.visibility || "private" },
-    albums.length && { name: "albums", label: "Albums", type: "checks", options: Object.fromEntries(albums.map((a) => [a.id, a.title])), value: m?.albumIds },
+    albums.length && { name: "albums", label: "Albums", type: "checks", options: Object.fromEntries(albums.map((a) => [a.id, a.title])), value: m ? m.albumIds : [shownAlbum()?.id] },
     { name: "original_date", label: "When it happened (optional)", type: "date", value: m?.original_date },
     { name: "location", label: "Place (optional)", value: m?.location, maxlength: 200 },
   ].filter(Boolean);
-  const sharedValues = (form) => ({ category_id: form.get("category_id"), visibility: form.get("visibility"), original_date: form.get("original_date") || null, location: textOrNull(form, "location") });
+  const sharedValues = (form) => ({ category_id: form.get("category_id") || null, visibility: form.get("visibility"), original_date: form.get("original_date") || null, location: textOrNull(form, "location") });
 
   async function openEdit(m) {
     const inAlbums = (await run(supabaseClient.from("album_memories").select("album_id").eq("memory_id", m.id))).map((a) => a.album_id);
@@ -235,16 +244,14 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
     });
   }
 
-  // ---------- Albums and categories ----------
-  function openOrganise() {
-    const row = (kind, r, label) => `<li class="list-row"><span><strong>${escapeHtml(label)}</strong>${kind === "album" ? `<small>${VISIBILITY[r.visibility]}</small>` : ""}</span><span><button type="button" class="btn-link" data-edit-${kind}="${r.id}">Edit</button><button type="button" class="btn-link" data-delete-${kind}="${r.id}">Delete</button></span></li>`;
-    const dialog = createDialog("Albums and categories", `<h3>Albums</h3><ul>${albums.map((a) => row("album", a, a.title)).join("") || '<li class="empty-note">No albums yet.</li>'}</ul><button type="button" class="btn btn-secondary" data-edit-album="">Add an album</button>
-      <h3 class="section">Categories</h3><ul>${categories.map((c) => row("category", c, c.name)).join("")}</ul><button type="button" class="btn btn-secondary" data-edit-category="">Add a category</button>`);
-    const refresh = async () => { await loadLists(); await load(); };
-    dialog.addEventListener("click", async (e) => {
+  // ---------- Albums ----------
+  const refreshAlbums = async () => { await loadAlbums(); categories.draw(); await load(); };
+  function openAlbums() {
+    const dialog = createDialog("Albums", `<ul>${albums.map((a) => `<li class="list-row"><span><strong>${escapeHtml(a.title)}</strong><small>${VISIBILITY[a.visibility]}</small></span><span><button type="button" class="btn-link" data-edit="${a.id}">Edit</button><button type="button" class="btn-link" data-delete="${a.id}">Delete</button></span></li>`).join("") || '<li class="empty-note">No albums yet.</li>'}</ul><button type="button" class="btn btn-secondary" data-edit="">Add an album</button>`);
+    dialog.addEventListener("click", (e) => {
       const d = e.target.dataset;
-      if (d.editAlbum !== undefined) {
-        const album = albums.find((a) => a.id === d.editAlbum);
+      if (d.edit !== undefined) {
+        const album = albums.find((a) => a.id === d.edit);
         dialog.close();
         openFormDialog({
           title: album ? "Edit album" : "Add an album",
@@ -252,38 +259,24 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
           onSubmit: async (form) => {
             const values = { title: form.get("title").trim(), description: textOrNull(form, "description"), visibility: form.get("visibility") };
             await run(album ? supabaseClient.from("albums").update(values).eq("id", album.id) : supabaseClient.from("albums").insert({ ...values, family_id: family.id }));
-            await refresh();
+            await refreshAlbums();
           },
         });
       }
-      if (d.editCategory !== undefined) {
-        const category = categories.find((c) => c.id === d.editCategory);
+      if (d.delete && confirm("Delete this album? Its photos stay in the gallery.")) runAction(e.target, async () => {
+        await run(supabaseClient.from("albums").delete().eq("id", d.delete));
         dialog.close();
-        openFormDialog({
-          title: category ? "Rename category" : "Add a category", fields: [{ name: "name", label: "Category name", value: category?.name, required: true, maxlength: 60 }],
-          onSubmit: async (form) => {
-            const values = { name: form.get("name").trim() };
-            await run(category ? supabaseClient.from("photo_categories").update(values).eq("id", category.id) : supabaseClient.from("photo_categories").insert({ ...values, family_id: family.id }));
-            await refresh();
-          },
-        });
-      }
-      const table = d.deleteAlbum ? "albums" : d.deleteCategory ? "photo_categories" : null;
-      if (table && confirm(d.deleteAlbum ? "Delete this album? Its photos stay in the gallery." : "Delete this category? It must be empty.")) {
-        await runAction(e.target, async () => {
-          await run(supabaseClient.from(table).delete().eq("id", d.deleteAlbum || d.deleteCategory));
-          dialog.close();
-          await refresh();
-        });
-      }
+        await refreshAlbums();
+      });
     });
   }
 
+  document.getElementById("manage")?.addEventListener("click", categories.openManage);
+  show.addEventListener("change", () => { state.page = 1; safeLoad(); });
   grid.addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) openViewer(Number(b.dataset.open)); });
   wireSearch(document.getElementById("f-search"), (text) => { state.search = text; state.page = 1; safeLoad(); });
   document.getElementById("upload")?.addEventListener("click", openUpload);
-  document.getElementById("organise")?.addEventListener("click", openOrganise);
-  await loadLists();
+  document.getElementById("albums")?.addEventListener("click", openAlbums);
   await load();
   if (parent && openedWithNew()) openUpload();
 }));

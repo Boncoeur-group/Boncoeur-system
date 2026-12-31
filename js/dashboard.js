@@ -52,14 +52,8 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
       ${dashboardCard("reminders", "Reminders", more("reminders.html"))}
       ${dashboardCard("day", "Generated schedule", more("schedule.html", "Full schedule"))}
       ${parent ? dashboardCard("personal", "My schedule today", more("my-schedule.html")) : dashboardCard("my-tasks", "My open tasks", more("tasks.html"))}
-      ${parent ? dashboardCard("kids", "Children's progress, last 30 days", more("members.html")) : ""}
       ${dashboardCard("birthdays", "Birthdays and important events", more("schedule.html"))}
-      ${dashboardCard("memories", "Recent memories", more("gallery.html"), true)}
     </div>`;
-
-  const monthAgo = toDateString(addDays(familyToday(family), -30));
-  const performance = supabaseClient.rpc("get_member_performance", { p_family_id: family.id, p_from: monthAgo, p_to: toDateString(addDays(familyToday(family), 14)) });
-  const performanceRows = run(performance);
 
   const loadStats = () => fillCard("stats", async (el) => {
     const open = await fetchAll(() => supabaseClient.from("task_overview").select("id, display_status, verification_status").eq("family_id", family.id).or("status.in.(pending,in_progress),verification_status.eq.awaiting").order("id"));
@@ -71,7 +65,8 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
       const [cash] = await run(supabaseClient.from("petty_cash_balances").select("*").eq("family_id", family.id));
       html += statHtml(waiting, "Waiting for your check", "tasks.html?show=verify") + statHtml(formatMoney(cash.balance, cash.currency), "Petty cash", "petty-cash.html");
     } else {
-      const mine = (await performanceRows)[0];
+      const day = (offset) => toDateString(addDays(familyToday(family), offset));
+      const [mine] = await run(supabaseClient.rpc("get_member_performance", { p_family_id: family.id, p_from: day(-30), p_to: day(14) }));
       html += statHtml(mine?.completed ?? 0, "Completed in 30 days", "tasks.html?show=completed") + statHtml(mine?.completion_percent == null ? "-" : `${mine.completion_percent}%`, "Completion", "members.html");
     }
     el.innerHTML = html;
@@ -81,7 +76,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
     loadStats(),
     fillCard("reminders", (el) => renderReminderCard(el, session)),
     fillCard("day", (el) => renderDayCard(el, session, today)),
-    fillCard("memories", (el) => recentMemories(el, family)),
     fillCard("birthdays", async (el) => {
       const items = (await loadSchedule(family, today, toDateString(addDays(familyToday(family), 60)))).filter((i) => i.is_important).slice(0, 5);
       el.innerHTML = items.length ? `<ul>${items.map((i) => `<li class="list-row"><span><strong>${escapeHtml(i.title)}</strong><small>${formatDay(i.item_date)}</small></span></li>`).join("")}</ul>` : '<p class="empty-note">None in the next 60 days.</p>';
@@ -89,14 +83,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
     parent && fillCard("personal", async (el) => {
       const rows = await run(supabaseClient.from("personal_schedules").select("*").eq("member_id", member.id).eq("schedule_date", today).order("seq"));
       el.innerHTML = rows.length ? `<ul>${rows.map((r) => `<li class="list-row${r.is_done ? " is-done" : ""}"><strong>${escapeHtml(r.title)}</strong>${r.is_done ? statusPill("completed") : ""}</li>`).join("")}</ul>` : '<p class="empty-note">Nothing planned for you today.</p>';
-    }),
-    parent && fillCard("kids", async (el) => {
-      const [rows, household] = await Promise.all([performanceRows, loadHousehold(family)]);
-      const kids = kidsOf(household);
-      el.innerHTML = kids.length ? `<ul>${kids.map((k) => {
-        const p = rows.find((r) => r.member_id === k.id);
-        return `<li class="progress-row"><span><strong>${escapeHtml(k.full_name)}</strong><small>${p.completed} of ${p.total} done</small></span>${progressHtml(p.completion_percent)}</li>`;
-      }).join("")}</ul>` : '<p class="empty-note">Add your children on the Family Members page.</p>';
     }),
     !parent && fillCard("my-tasks", async (el) => {
       const load = async () => {

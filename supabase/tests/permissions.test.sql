@@ -138,6 +138,22 @@ insert into documents (family_id, original_name, display_name, storage_path, mim
 insert into documents (family_id, original_name, display_name, storage_path, mime_type, size_bytes, visibility) values (t.id('fam'), 'b.pdf', 'School form', t.id('fam') || '/documents/b.pdf', 'application/pdf', 10, 'kids');
 insert into reminders (family_id, target_member_id, title, remind_on) values
   (t.id('fam'), t.id('m_ann'), 'Ann reminder', current_date), (t.id('fam'), t.id('m_ben'), 'Ben reminder', current_date), (t.id('fam'), t.id('m_mum'), 'Mum reminder', current_date);
+select is((select count(*)::int from document_categories where family_id = t.id('fam')), 7, 'a new family starts with document categories');
+select t.keep('dcat', id) from document_categories where family_id = t.id('fam') and name = 'Property';
+select t.keep('dcat_kids', id) from document_categories where family_id = t.id('fam') and name = 'School';
+update documents set category_id = t.id('dcat') where display_name = 'Secret deed';
+update documents set category_id = t.id('dcat_kids') where display_name = 'School form';
+select lives_ok($$ insert into document_categories (family_id, name) values (t.id('fam'), 'Car papers') $$, 'a parent adds a document category');
+select throws_ok($$ insert into document_categories (family_id, name) values (t.id('fam'), 'car papers ') $$, '23505', null, 'but not the same one twice');
+update documents set category_id = (select id from document_categories where name = 'Car papers') where display_name = 'Secret deed';
+delete from document_categories where name = 'Car papers';
+select results_eq($$ select category_id from documents where display_name = 'Secret deed' $$, array[null::uuid], 'deleting a category keeps its documents');
+update documents set category_id = t.id('dcat') where display_name = 'Secret deed';
+insert into photo_categories (family_id, name) values (t.id('fam'), 'Temporary');
+update memories set category_id = (select id from photo_categories where name = 'Temporary') where media_type = 'video';
+delete from photo_categories where name = 'Temporary';
+select results_eq($$ select category_id from memories where media_type = 'video' $$, array[null::uuid], 'deleting a photo category keeps its photos');
+update memories set category_id = t.id('pcat') where media_type = 'video';
 select is((select uploaded_by_name from documents where display_name = 'Secret deed'), 'Mum', 'the server records who uploaded a document');
 select throws_ok($$ insert into tasks (family_id, assigned_to, title, planned_date, due_date) values (t.id('fam'), t.id('m_dad'), 'x', current_date, current_date) $$, '22023', null, 'tasks go to children only');
 select throws_ok($$ insert into tasks (family_id, assigned_to, title, planned_date, due_date) values (t.id('fam'), t.id('m_otherkid'), 'x', current_date, current_date) $$, '22023', null, 'tasks cannot cross families');
@@ -201,6 +217,9 @@ update tasks set title = 'hacked'; update family_events set title = 'hacked'; de
 update family_members set role = 'parent'; update memories set visibility = 'visitors'; delete from memories;
 select is((select count(*)::int from petty_cash_transactions) + (select count(*)::int from petty_cash_balances) + (select count(*)::int from petty_cash_ledger), 0, 'kid sees no petty cash');
 select results_eq('select display_name from documents', array['School form'], 'kid sees permitted documents only');
+select results_eq('select name from document_categories', array['School'], 'and only the categories those are in');
+select throws_ok($$ insert into document_categories (family_id, name) values (t.id('fam'), 'Kid') $$, '42501', null, 'kid cannot add a document category');
+delete from document_categories; update document_categories set name = 'Hacked';
 select results_eq('select title from reminders', array['Ann reminder'], 'kid sees only their own reminders');
 select throws_ok($$ insert into reminders (family_id, target_member_id, title, remind_on) values (t.id('fam'), t.id('m_ben'), 'x', current_date) $$, '42501', null, 'kid cannot create reminders');
 select throws_ok($$ insert into documents (family_id, original_name, display_name, storage_path, mime_type, size_bytes) values (t.id('fam'), 'k', 'k', t.id('fam') || '/documents/k.pdf', 'x', 1) $$, '42501', null, 'kid cannot add documents');
@@ -227,6 +246,7 @@ reset role;
 select is((select count(*)::int from public.tasks where title = 'hacked') + (select count(*)::int from public.family_events where title = 'hacked'), 0, 'none of the kid''s edits went through');
 select is((select count(*)::int from public.tasks where family_id = t.id('fam')), 4, 'no task was deleted');
 select is((select count(*)::int from public.documents), 2, 'no document was deleted');
+select is((select count(*)::int from public.document_categories where family_id = t.id('fam') and name <> 'Hacked'), 7, 'no document category was changed');
 select is((select count(*)::int from public.documents where visibility = 'kids'), 1, 'no document was opened up');
 select is((select count(*)::int from public.family_events where family_id = t.id('fam')), 2, 'no event was deleted');
 select is((select count(*)::int from public.memories where visibility = 'private'), 2, 'photo visibility did not change');
@@ -270,7 +290,7 @@ select t.login('guest');
 select is((select count(*)::int from family_events), 0, 'visitor sees no events');
 select throws_ok($$ select * from public.get_family_schedule(t.id('fam'), current_date, current_date) $$, '42501', null, 'nor the family schedule');
 select throws_ok($$ select * from public.get_my_reminders(t.id('fam')) $$, '42501', null, 'nor reminders');
-select is((select count(*)::int from documents) + (select count(*)::int from activity_logs) + (select count(*)::int from task_history) + (select count(*)::int from repeating_tasks) + (select count(*)::int from storage.objects where bucket_id = 'family-documents'), 0, 'nor documents or logs');
+select is((select count(*)::int from documents) + (select count(*)::int from document_categories) + (select count(*)::int from activity_logs) + (select count(*)::int from task_history) + (select count(*)::int from repeating_tasks) + (select count(*)::int from storage.objects where bucket_id = 'family-documents'), 0, 'nor documents or logs');
 select results_eq('select title from memories', array['Shared photo'], 'visitor sees shared photos only');
 select is((select count(*)::int from storage.objects where bucket_id = 'family-media'), 2, 'visitor reaches only the shared photo''s files');
 select is((select count(*)::int from storage.objects where name like '%/p.jpg'), 0, 'a private photo is unreachable even with its path');
@@ -286,7 +306,7 @@ select t.login('stranger');
 select is((select count(*)::int from families), 1, 'a parent sees only their own family');
 select is((select count(*)::int from tasks) + (select count(*)::int from family_events) + (select count(*)::int from memories)
   + (select count(*)::int from petty_cash_transactions) + (select count(*)::int from report_publications)
-  + (select count(*)::int from documents) + (select count(*)::int from activity_logs where description like '%Mum%')
+  + (select count(*)::int from documents) + (select count(*)::int from document_categories where family_id = t.id('fam')) + (select count(*)::int from activity_logs where description like '%Mum%')
   + (select count(*)::int from storage.objects where bucket_id in ('family-media', 'family-documents')), 0, 'and nothing from another family');
 select throws_ok($$ select * from public.get_family_schedule(t.id('fam'), current_date, current_date) $$, '42501', null, 'nor its schedule');
 select throws_ok($$ select public.reverse_petty_cash(t.id('cash1'), 'x') $$, '42501', null, 'nor its petty cash');

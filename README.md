@@ -9,7 +9,7 @@ It is plain HTML, CSS and JavaScript with [Supabase](https://supabase.com) for t
 | Page | Parent | Kid | Visitor |
 |---|---|---|---|
 | Dashboard, Gallery, Reports | All | Family content, published reports | Only what is shared with visitors |
-| Family Schedule, Tasks, Reminders, Members | Manage | View, and tick their own and "Everyone" tasks | No |
+| General Schedule, Tasks, Reminders, Users | Manage | View, and tick their own and "Everyone" tasks | No |
 | Documents | Manage | Only documents marked for kids | No |
 | My Schedule, Petty Cash, Analytics, Logs | Yes | No | No |
 

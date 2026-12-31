@@ -1,5 +1,5 @@
 // ==========================================================
-// Boncoeur Family — Family members
+// Boncoeur Family — Users (the family's members)
 //
 // Parents add people, invite them, create logins for children without
 // an email, change roles and deactivate. Kids see the household only.

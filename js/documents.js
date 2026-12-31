@@ -1,11 +1,11 @@
 // ==========================================================
 // Boncoeur Family — Documents
 //
-// Ten per page, newest upload first. Parents manage them; kids see
-// only documents a parent opened to them. Visitors have no access.
+// Ten per page, newest upload first; the "Show" list picks a category
+// or all of them. Parents manage everything; kids see only documents a
+// parent opened to them. Visitors have no access.
 // ==========================================================
 
-const DOCUMENT_CATEGORIES = { certificate: "Certificates", identification: "Identification", school: "School", insurance: "Insurance", property: "Property", medical: "Medical", other: "Other" };
 const DOCUMENT_VISIBILITY = { parents: "Parents only", kids: "Parents and kids" };
 
 document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async ({ family, role }) => {
@@ -13,26 +13,29 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
   const state = { page: 1, search: "" };
   let docs = [];
   document.querySelector(".page-content").innerHTML = `
-    <div class="page-head"><div><h1>Documents</h1><p class="text-muted" id="count"></p></div>${parent ? '<div class="page-actions"><button type="button" class="btn btn-auto" id="upload">Upload documents</button></div>' : ""}</div>
-    <div class="toolbar filters"><label>Search<input type="search" id="f-search" placeholder="Name, caption or category" /></label></div>
+    <div class="page-head"><div><h1>Documents</h1><p class="text-muted" id="count"></p></div>${parent ? '<div class="page-actions"><button type="button" class="btn btn-auto" id="upload">Upload documents</button><button type="button" class="btn btn-auto btn-secondary" id="manage">Categories</button></div>' : ""}</div>
+    <div class="toolbar filters"><label>Show<select id="f-show"></select></label><label>Search<input type="search" id="f-search" placeholder="Name, caption or category" /></label></div>
     <ul id="documents" class="stack"></ul><div id="pages"></div>`;
   const listEl = document.getElementById("documents");
+  const show = document.getElementById("f-show");
+  const categories = await categoryList({ family, table: "document_categories", select: show, all: "All documents", onChange: () => load() });
 
   const startLoad = newestOnly();
   async function load() {
     const isNewest = startLoad();
     let query = supabaseClient.from("documents").select("*", { count: "exact" }).eq("family_id", family.id);
     const text = searchPattern(state.search);
-    const kinds = keysMatching(DOCUMENT_CATEGORIES, state.search);
-    if (text) query = query.or(`display_name.ilike.%${text}%,original_name.ilike.%${text}%,caption.ilike.%${text}%${kinds.length ? `,category.in.(${kinds})` : ""}`);
+    const kinds = categories.matching(state.search);
+    query = categories.filter(query);
+    if (text) query = query.or(`display_name.ilike.%${text}%,original_name.ilike.%${text}%,caption.ilike.%${text}%${kinds.length ? `,category_id.in.(${kinds})` : ""}`);
     const result = await fetchPage(query.order("uploaded_at", { ascending: false }).order("id"), state.page);
     if (!isNewest()) return;
-    if (result.pastEnd) { state.page -= 1; return load(); }
+    if (result.pastEnd) { state.page -= 1; await load(); return; }
     docs = result.rows;
     document.getElementById("count").textContent = `${result.total} document${result.total === 1 ? "" : "s"}, newest first`;
     listEl.innerHTML = docs.length ? docs.map((d) => `<li class="card doc-card"><i data-lucide="${d.mime_type.startsWith("image/") ? "file-image" : "file-text"}"></i><div>
       <h3>${escapeHtml(d.display_name)}</h3>${d.caption ? `<p>${escapeHtml(d.caption)}</p>` : ""}
-      <p class="text-muted">${DOCUMENT_CATEGORIES[d.category]} · ${(DOCUMENT_TYPES[d.mime_type] || "file").toUpperCase()}, ${formatSize(d.size_bytes)} · ${formatDateTime(d.uploaded_at)} by ${escapeHtml(d.uploaded_by_name)}</p>
+      <p class="text-muted">${escapeHtml(categories.name(d.category_id))} · ${(DOCUMENT_TYPES[d.mime_type] || "file").toUpperCase()}, ${formatSize(d.size_bytes)} · ${formatDateTime(d.uploaded_at)} by ${escapeHtml(d.uploaded_by_name)}</p>
       ${d.display_name !== d.original_name ? `<p class="text-muted">File: ${escapeHtml(d.original_name)}</p>` : ""}
       ${parent ? `<span class="pill${d.visibility === "kids" ? " pill-ok" : ""}">${DOCUMENT_VISIBILITY[d.visibility]}</span>` : ""}
       <div class="card-actions">${/^image\/|pdf$|^text\//.test(d.mime_type) ? `<button type="button" class="btn-link" data-action="preview" data-id="${d.id}">Preview</button>` : ""}<button type="button" class="btn-link" data-action="download" data-id="${d.id}">Download</button>
@@ -40,12 +43,11 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
       : '<li class="card empty-state"><p>No documents here.</p></li>';
     renderPagination(document.getElementById("pages"), { page: state.page, total: result.total, onChange: (page) => { state.page = page; safeLoad(); } });
     refreshIcons();
-    return undefined;
   }
   const safeLoad = () => load().catch((error) => { listEl.innerHTML = `<li class="error-message">${escapeHtml(friendlyError(error))}</li>`; });
 
   const fields = (d) => [
-    { name: "category", label: "Category", type: "select", options: DOCUMENT_CATEGORIES, value: d?.category || "other" },
+    { name: "category_id", label: "Category", type: "select", options: categories.options(), value: d ? d.category_id || "" : categories.current() },
     { name: "visibility", label: "Who can see it", type: "select", options: DOCUMENT_VISIBILITY, value: d?.visibility || "parents" },
   ];
 
@@ -81,7 +83,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
           await uploadFile(DOCUMENT_BUCKET, path, file, (p) => { bar.value = p; });
           await run(supabaseClient.from("documents").insert({
             family_id: family.id, original_name: file.name.slice(0, 255), display_name: li.querySelector(".doc-name").value.trim() || file.name.slice(0, 200), caption: li.querySelector(".doc-caption").value.trim() || null,
-            category: data.get("category"), visibility: data.get("visibility"), storage_path: path, mime_type: file.type, size_bytes: file.size,
+            category_id: data.get("category_id") || null, visibility: data.get("visibility"), storage_path: path, mime_type: file.type, size_bytes: file.size,
           }));
           queue.splice(queue.indexOf(entry), 1);
           li.remove();
@@ -98,6 +100,9 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
       dialog.close();
     });
   }
+
+  document.getElementById("manage")?.addEventListener("click", categories.openManage);
+  show.addEventListener("change", () => { state.page = 1; safeLoad(); });
 
   listEl.addEventListener("click", (e) => {
     const button = e.target.closest("[data-action]");
@@ -116,7 +121,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
     });
     if (action === "edit") openFormDialog({
       title: "Edit document", fields: [{ name: "display_name", label: "Name", value: d.display_name, required: true, maxlength: 200 }, { name: "caption", label: "Caption (optional)", type: "textarea", value: d.caption, maxlength: 1000 }, ...fields(d)],
-      onSubmit: async (form) => { await run(supabaseClient.from("documents").update({ display_name: form.get("display_name").trim(), caption: textOrNull(form, "caption"), category: form.get("category"), visibility: form.get("visibility") }).eq("id", d.id)); await load(); },
+      onSubmit: async (form) => { await run(supabaseClient.from("documents").update({ display_name: form.get("display_name").trim(), caption: textOrNull(form, "caption"), category_id: form.get("category_id") || null, visibility: form.get("visibility") }).eq("id", d.id)); await load(); },
     });
     if (action === "delete" && confirm(`Delete "${d.display_name}" for good? The file is removed too.`)) runAction(button, async () => {
       await run(supabaseClient.from("documents").delete().eq("id", d.id));
