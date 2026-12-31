@@ -68,7 +68,7 @@ function memberCardHtml(m) {
 
   const actions = [];
   const p = m.is_active ? performance.find((x) => x.member_id === m.id) : null;
-  if (p) actions.push(["details", "Achievements and open tasks"]);
+  if (p) actions.push(["details", "Open tasks"]);
   if (parent) {
     actions.push(["edit", "Edit"]);
     if (m.is_active && !m.user_id) {
@@ -87,7 +87,7 @@ function memberCardHtml(m) {
       ${m.date_of_birth ? `<p class="text-muted">Born ${formatDay(m.date_of_birth)}</p>` : ""}
       ${access}
     </div>
-    ${p && m.role === "kid" ? `<div class="member-stats"><dl><div><dt>Planned</dt><dd>${p.total}</dd></div><div><dt>Done</dt><dd>${p.completed}</dd></div><div><dt>Pending</dt><dd>${p.pending}</dd></div><div><dt>Overdue</dt><dd>${p.overdue}</dd></div><div><dt>Awards</dt><dd>${p.achievement_count}</dd></div></dl>${progressHtml(p.completion_percent)}</div>` : ""}
+    ${p && m.role === "kid" ? `<div class="member-stats"><dl><div><dt>Planned</dt><dd>${p.total}</dd></div><div><dt>Done</dt><dd>${p.completed}</dd></div><div><dt>Pending</dt><dd>${p.pending}</dd></div><div><dt>Overdue</dt><dd>${p.overdue}</dd></div></dl>${progressHtml(p.completion_percent)}</div>` : ""}
     ${actions.length ? `<div class="card-actions">${actions.map(([a, label]) => `<button type="button" class="btn-link" data-action="${a}" data-id="${m.id}">${label}</button>`).join("")}</div>` : ""}
   </article>`;
 }
@@ -101,12 +101,8 @@ function renderInvitations() {
 }
 
 async function openMemberDetails(m) {
-  const [awards, open] = await Promise.all([
-    run(supabaseClient.from("member_achievements").select("id, awarded_on, note, achievements(title)").eq("member_id", m.id).eq("status", "awarded").order("awarded_on", { ascending: false }).limit(20)),
-    run(supabaseClient.from("task_overview").select("*").eq("assigned_to", m.id).in("status", ["pending", "in_progress"]).lte("planned_date", toDateString(familyToday(session.family))).order("due_date").limit(100)),
-  ]);
-  openInfoDialog(m.full_name, `<h3>Recent achievements</h3><ul>${awards.map((a) => `<li class="list-row"><span><strong>${escapeHtml(a.achievements.title)}</strong><small>${formatDay(a.awarded_on)}${a.note ? ` · ${escapeHtml(a.note)}` : ""}</small></span></li>`).join("") || '<li class="empty-note">None yet.</li>'}</ul>
-    <h3 class="section">Still to finish</h3><ul>${open.map((t) => `<li class="list-row"><span><strong>${escapeHtml(t.title)}</strong><small>Planned ${formatDay(t.original_date)} · due ${formatDay(t.due_date)}${t.days_overdue ? ` · ${t.days_overdue} day${t.days_overdue === 1 ? "" : "s"} overdue` : ""}${t.parent_comment ? ` · ${escapeHtml(t.parent_comment)}` : ""}</small></span>${statusPill(t.display_status)}</li>`).join("") || '<li class="empty-note">Everything is finished.</li>'}</ul>`, true);
+  const open = await run(supabaseClient.from("task_overview").select("*").eq("assigned_to", m.id).in("status", ["pending", "in_progress"]).lte("planned_date", toDateString(familyToday(session.family))).order("due_date").limit(100));
+  openInfoDialog(m.full_name, `<h3>Still to finish</h3><ul>${open.map((t) => `<li class="list-row"><span><strong>${escapeHtml(t.title)}</strong><small>Planned ${formatDay(t.original_date)} · due ${formatDay(t.due_date)}${t.days_overdue ? ` · ${t.days_overdue} day${t.days_overdue === 1 ? "" : "s"} overdue` : ""}${t.parent_comment ? ` · ${escapeHtml(t.parent_comment)}` : ""}</small></span>${statusPill(t.display_status)}</li>`).join("") || '<li class="empty-note">Everything is finished.</li>'}</ul>`, true);
 }
 
 // ---------- Actions ----------
@@ -161,7 +157,7 @@ function openRemove(m) {
       await loadMembers();
     },
   });
-  dialog.querySelector("form").insertAdjacentHTML("afterbegin", `<p>This can't be undone. It deletes ${m.user_id ? "their login, " : ""}their tasks, achievements, reminders, personal schedule and events that are only for them.</p>
+  dialog.querySelector("form").insertAdjacentHTML("afterbegin", `<p>This can't be undone. It deletes ${m.user_id ? "their login, " : ""}their tasks, reminders, personal schedule and events that are only for them.</p>
     <p class="text-muted">Money entries, photos and documents they added stay in the app. To only stop their access and keep everything, use ${m.is_active ? "Deactivate" : "the deactivated state they are in now"} instead.</p>`);
   dialog.querySelector("[type=submit]").classList.add("btn-danger");
 }

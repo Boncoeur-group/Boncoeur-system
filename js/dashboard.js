@@ -31,9 +31,9 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
   const more = (href, label = "See all") => `<a href="${href}">${label}</a>`;
 
   if (role === "visitor") {
-    page.innerHTML = `${head}</div><div class="dashboard">${dashboardCard("memories", "Shared memories", more("gallery.html"), true)}${dashboardCard("announcements", "Announcements", more("announcements.html"))}${dashboardCard("reports", "Family reports", more("reports.html"))}</div>`;
+    page.innerHTML = `${head}</div><div class="dashboard">${dashboardCard("memories", "Shared memories", more("gallery.html"), true)}${dashboardCard("reports", "Family reports", more("reports.html"))}</div>`;
     await Promise.all([
-      fillCard("memories", (el) => recentMemories(el, family)), fillCard("announcements", (el) => recentAnnouncements(el, family)),
+      fillCard("memories", (el) => recentMemories(el, family)),
       fillCard("reports", async (el) => {
         const rows = await run(supabaseClient.from("report_publications").select("id, title, published_at").eq("family_id", family.id).order("published_at", { ascending: false }).limit(4));
         el.innerHTML = rows.length ? `<ul>${rows.map((r) => `<li class="list-row"><a class="plain-link" href="reports.html"><strong>${escapeHtml(r.title)}</strong><small>${formatDateTime(r.published_at)}</small></a></li>`).join("")}</ul>` : '<p class="empty-note">No reports published yet.</p>';
@@ -52,9 +52,8 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
       ${dashboardCard("reminders", "Reminders", more("reminders.html"))}
       ${dashboardCard("day", "Generated schedule", more("schedule.html", "Full schedule"))}
       ${parent ? dashboardCard("personal", "My schedule today", more("my-schedule.html")) : dashboardCard("my-tasks", "My open tasks", more("tasks.html"))}
-      ${parent ? dashboardCard("kids", "Children's progress, last 30 days", more("members.html")) : dashboardCard("achievements", "My achievements", more("achievements.html"))}
+      ${parent ? dashboardCard("kids", "Children's progress, last 30 days", more("members.html")) : ""}
       ${dashboardCard("birthdays", "Birthdays and important events", more("schedule.html"))}
-      ${dashboardCard("announcements", "Announcements", more("announcements.html"))}
       ${dashboardCard("memories", "Recent memories", more("gallery.html"), true)}
     </div>`;
 
@@ -69,8 +68,8 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
     const waiting = open.filter((t) => t.verification_status === "awaiting").length;
     let html = statHtml(pending, "Pending tasks", "tasks.html") + statHtml(overdue, "Overdue", "tasks.html?show=overdue");
     if (parent) {
-      const [[cash], [savings]] = await Promise.all([run(supabaseClient.from("petty_cash_balances").select("*").eq("family_id", family.id)), run(supabaseClient.from("savings_balances").select("*").eq("family_id", family.id))]);
-      html += statHtml(waiting, "Waiting for your check", "tasks.html?show=verify") + statHtml(formatMoney(cash.balance, cash.currency), "Petty cash", "petty-cash.html") + statHtml(formatMoney(savings.balance, savings.currency), "Savings", "savings.html");
+      const [cash] = await run(supabaseClient.from("petty_cash_balances").select("*").eq("family_id", family.id));
+      html += statHtml(waiting, "Waiting for your check", "tasks.html?show=verify") + statHtml(formatMoney(cash.balance, cash.currency), "Petty cash", "petty-cash.html");
     } else {
       const mine = (await performanceRows)[0];
       html += statHtml(mine?.completed ?? 0, "Completed in 30 days", "tasks.html?show=completed") + statHtml(mine?.completion_percent == null ? "-" : `${mine.completion_percent}%`, "Completion", "members.html");
@@ -82,7 +81,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
     loadStats(),
     fillCard("reminders", (el) => renderReminderCard(el, session)),
     fillCard("day", (el) => renderDayCard(el, session, today)),
-    fillCard("announcements", (el) => recentAnnouncements(el, family)),
     fillCard("memories", (el) => recentMemories(el, family)),
     fillCard("birthdays", async (el) => {
       const items = (await loadSchedule(family, today, toDateString(addDays(familyToday(family), 60)))).filter((i) => i.is_important).slice(0, 5);
@@ -97,7 +95,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
       const kids = kidsOf(household);
       el.innerHTML = kids.length ? `<ul>${kids.map((k) => {
         const p = rows.find((r) => r.member_id === k.id);
-        return `<li class="progress-row"><span><strong>${escapeHtml(k.full_name)}</strong><small>${p.completed} of ${p.total} done · ${p.achievement_count} achievement${p.achievement_count === 1 ? "" : "s"}</small></span>${progressHtml(p.completion_percent)}</li>`;
+        return `<li class="progress-row"><span><strong>${escapeHtml(k.full_name)}</strong><small>${p.completed} of ${p.total} done</small></span>${progressHtml(p.completion_percent)}</li>`;
       }).join("")}</ul>` : '<p class="empty-note">Add your children on the Family Members page.</p>';
     }),
     !parent && fillCard("my-tasks", async (el) => {
@@ -108,10 +106,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
       wireTicks(el, async () => { await load(); loadStats(); });
       await load();
     }),
-    !parent && fillCard("achievements", async (el) => {
-      const rows = await run(supabaseClient.from("member_achievements").select("id, awarded_on, achievements(title)").eq("family_id", family.id).order("awarded_on", { ascending: false }).limit(4));
-      el.innerHTML = rows.length ? `<ul>${rows.map((a) => `<li class="list-row"><span><strong>${escapeHtml(a.achievements.title)}</strong><small>${formatDay(a.awarded_on)}</small></span></li>`).join("")}</ul>` : '<p class="empty-note">Your achievements will appear here.</p>';
-    }),
   ].filter(Boolean));
 }));
 
@@ -119,9 +113,4 @@ async function recentMemories(el, family) {
   const rows = await run(supabaseClient.from("memories").select("*").eq("family_id", family.id).order("uploaded_at", { ascending: false }).limit(6));
   const urls = await signedUrls(MEDIA_BUCKET, rows.map((m) => m.thumb_path));
   el.innerHTML = rows.length ? `<div class="thumb-row">${rows.map((m) => `<a href="gallery.html" class="thumb">${urls[m.thumb_path] ? `<img src="${escapeHtml(urls[m.thumb_path])}" alt="${escapeHtml(m.caption || m.title || "Family memory")}" loading="lazy" />` : '<i data-lucide="video"></i>'}</a>`).join("")}</div>` : '<p class="empty-note">No photos yet.</p>';
-}
-
-async function recentAnnouncements(el, family) {
-  const rows = await run(supabaseClient.from("announcements").select("*").eq("family_id", family.id).eq("is_published", true).order("created_at", { ascending: false }).limit(3));
-  el.innerHTML = rows.length ? `<ul>${rows.map((a) => `<li class="list-row"><a class="plain-link" href="announcements.html"><strong>${escapeHtml(a.title)}</strong><small>${formatDateTime(a.created_at)}</small></a></li>`).join("")}</ul>` : '<p class="empty-note">No announcements yet.</p>';
 }

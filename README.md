@@ -1,6 +1,6 @@
 # Boncoeur Family
 
-A private family management app: schedules, children's tasks, reminders, petty cash, savings, photos and videos, documents, possessions, achievements, announcements, reports and analytics, with separate access for parents, kids and visitors.
+A private family management app: schedules, children's tasks, reminders, petty cash, photos and videos, documents, reports and analytics, with separate access for parents, kids and visitors.
 
 It is plain HTML, CSS and JavaScript with [Supabase](https://supabase.com) for the database, login and file storage. There is no build step.
 
@@ -8,10 +8,10 @@ It is plain HTML, CSS and JavaScript with [Supabase](https://supabase.com) for t
 
 | Page | Parent | Kid | Visitor |
 |---|---|---|---|
-| Dashboard, Gallery, Announcements, Reports | All | Family content, published reports | Only what is shared with visitors |
-| Family Schedule, Tasks, Reminders, Members, Achievements | Manage | View, and tick their own and "Everyone" tasks | No |
-| Documents, Possessions | Manage | Only items marked for kids | No |
-| My Schedule, Petty Cash, Savings, Analytics, Logs | Yes | No | No |
+| Dashboard, Gallery, Reports | All | Family content, published reports | Only what is shared with visitors |
+| Family Schedule, Tasks, Reminders, Members | Manage | View, and tick their own and "Everyone" tasks | No |
+| Documents | Manage | Only documents marked for kids | No |
+| My Schedule, Petty Cash, Analytics, Logs | Yes | No | No |
 
 ## Structure
 
@@ -23,7 +23,7 @@ js/supabase.js         the shared Supabase client
 js/utils.js            helpers: escaping, forms, dates, errors
 js/auth.js, js/nav.js  session check and navigation
 js/pdf-report.js       PDF reports and their page limits
-js/ledger.js           shared by petty cash and savings
+js/ledger.js           the petty cash ledger
 js/<page>.js           one script per page
 supabase/migrations/   database schema, in order
 supabase/functions/    child-login: logins for children without an email; accept-invite: accounts from invitation links
@@ -57,15 +57,15 @@ Never edit a migration that has already been applied to production. Add a new on
 - A role is stored in `family_members`, which only parents can change. A family always keeps at least one active parent.
 - The first parent needs a one-time setup code that only the owner of the database can create.
 - Joining is by invitation only, and the database refuses any other new account. An invitation link works once, for one email, for 7 days, with the role the parent chose. No confirmation email is sent: having the link is the proof, so send it privately. Parents can also create a username login for a child.
-- A parent can deactivate a member (access stops, everything is kept) or remove them for good (their login, tasks, achievements and reminders are deleted; money entries, photos and documents stay).
+- A parent can deactivate a member (access stops, everything is kept) or remove them for good (their login, tasks and reminders are deleted; money entries, photos and documents stay).
 - Task completion is recorded by the database: who ticked it, when, and every later change.
-- Petty cash and savings can't be edited or erased. A correction adds a reversal and a new entry. Balances are always calculated.
+- Petty cash can't be edited or erased. A correction adds a reversal and a new entry. Balances are always calculated.
 - Photos, videos and documents are in private storage and open through short-lived links.
 - The activity log is written by the database, and only parents can read it.
 
 ## PDF limits
 
-Petty cash and general reports have at most 3 pages, savings 25. When there is more, the oldest rows are left out of the PDF and a notice says how many. Nothing is deleted from the database.
+Reports have at most 3 pages. When there is more, the oldest rows are left out of the PDF and a notice says how many. Nothing is deleted from the database.
 
 ## Going live
 

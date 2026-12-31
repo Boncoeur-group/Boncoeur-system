@@ -7,8 +7,8 @@ const LOG_PAGE_SIZE = 25;
 
 document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ family }) => {
   const members = await run(supabaseClient.from("family_members").select("full_name, user_id").eq("family_id", family.id).not("user_id", "is", null).order("full_name"));
-  const modules = ["Access", "Tasks", "Family schedule", "Personal schedule", "Petty cash", "Savings", "Gallery", "Documents", "Possessions", "Reminders", "Announcements", "Achievements", "Reports", "Family members", "Settings"];
-  const actions = labelsFrom(["login", "logout", "registered", "invited", "joined", "created", "updated", "deleted", "uploaded", "reassigned", "started", "completed", "reopened", "approved", "rejected", "cancelled", "restored", "cash_in", "cash_out", "deposit", "withdrawal", "reversed", "awarded", "role_changed", "permission_changed"]);
+  const modules = ["Access", "Tasks", "Family schedule", "Personal schedule", "Petty cash", "Gallery", "Documents", "Reminders", "Reports", "Family members", "Settings"];
+  const actions = labelsFrom(["login", "logout", "registered", "invited", "joined", "created", "updated", "deleted", "uploaded", "reassigned", "started", "completed", "reopened", "approved", "rejected", "cancelled", "restored", "cash_in", "cash_out", "reversed", "role_changed", "permission_changed"]);
   let page = 1;
   document.querySelector(".page-content").innerHTML = `
     <div class="page-head"><div><h1>Activity log</h1><p class="text-muted">Important actions, newest first. This record can't be edited.</p></div></div>

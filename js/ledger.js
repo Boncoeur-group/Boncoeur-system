@@ -1,8 +1,7 @@
 // ==========================================================
-// Boncoeur Family — Petty Cash and Savings (parents only)
+// Boncoeur Family — Petty Cash ledger (parents only)
 //
-// Two separate accounts with the same way of working. Each page calls
-// startLedger() with its own settings (see petty-cash.js, savings.js).
+// petty-cash.js calls startLedger() with its labels and limits.
 //
 // The balance is added up from the entries by the database. Mistakes
 // are corrected with a reversal, never by erasing.

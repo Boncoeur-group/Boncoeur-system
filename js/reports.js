@@ -26,7 +26,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
   function snapshotPairs(r) {
     const s = r.snapshot;
     if (r.kind === "activity") return [["Planned activities", s.planned], ["Completed", s.completed], ["Pending", s.pending], ["Overdue", s.overdue], ["Completion rate", s.planned ? `${Math.round((100 * s.completed) / s.planned)}%` : "-"]];
-    return [...s.events_by_month.map((m) => [`Events in ${monthLabel(m.month)}`, m.count]), ["Achievements earned", s.achievements], ...(s.important_events || []).map((e) => [formatDay(e.date), e.title])];
+    return [...s.events_by_month.map((m) => [`Events in ${monthLabel(m.month)}`, m.count]), ...(s.important_events || []).map((e) => [formatDay(e.date), e.title])];
   }
   let published = [];
   async function loadPublished() {
@@ -66,27 +66,26 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
       };
     },
     async family() {
-      const [events, awards, household] = await Promise.all([
+      const [events, household] = await Promise.all([
         fetchAll(() => supabaseClient.from("family_events").select("*, event_participants(member_id)").eq("family_id", family.id).gte("event_date", from.value).lte("event_date", to.value).order("event_date").order("seq")),
-        fetchAll(() => supabaseClient.from("member_achievements").select("*, achievements(title)").eq("family_id", family.id).eq("status", "awarded").gte("awarded_on", from.value).lte("awarded_on", to.value).order("awarded_on").order("id")), loadHousehold(family)]);
+        loadHousehold(family)]);
       const months = {};
       events.forEach((e) => { months[e.event_date.slice(0, 7)] = (months[e.event_date.slice(0, 7)] || 0) + 1; });
       const names = Object.fromEntries(household.map((m) => [m.id, m.full_name]));
       const who = (e) => e.event_participants.map((p) => names[p.member_id]).filter(Boolean).join(", ") || "Everyone";
       return {
         title: "Family Life Report",
-        summary: [["Family events", events.length], ["Important events", events.filter((e) => e.is_important).length], ["Achievements", awards.length]],
+        summary: [["Family events", events.length], ["Important events", events.filter((e) => e.is_important).length]],
         sections: [{ title: "Events by month", head: ["Month", "Events"], rows: Object.entries(months).map(([m, n]) => [monthLabel(m), n]) },
           { title: "Participation", head: ["Member", "Events taking part"], rows: household.map((m) => [m.full_name, events.filter((e) => !e.event_participants.length || e.event_participants.some((p) => p.member_id === m.id)).length]) }],
         head: ["Date", "Type", "What", "Who"],
-        rows: [...events.map((e) => ({ date: e.event_date, cells: [pdfDate(e.event_date), e.is_important ? "Important event" : "Event", e.title, who(e)] })),
-          ...awards.map((a) => ({ date: a.awarded_on, cells: [pdfDate(a.awarded_on), "Achievement", a.achievements.title, a.member_id ? names[a.member_id] || "Inactive member" : "The whole family"] }))].sort((a, b) => a.date.localeCompare(b.date)),
+        rows: events.map((e) => ({ date: e.event_date, cells: [pdfDate(e.event_date), e.is_important ? "Important event" : "Event", e.title, who(e)] })),
       };
     },
     async financial() {
-      const load = (name) => fetchAll(() => supabaseClient.from(`${name}_ledger`).select("*").eq("family_id", family.id).eq("is_void", false).gte("transaction_date", from.value).lte("transaction_date", to.value).order("transaction_date").order("seq"));
-      const [cash, savings, [cashNow], [savingsNow]] = await Promise.all([load("petty_cash"), load("savings"),
-        run(supabaseClient.from("petty_cash_balances").select("*").eq("family_id", family.id)), run(supabaseClient.from("savings_balances").select("*").eq("family_id", family.id))]);
+      const [cash, [cashNow]] = await Promise.all([
+        fetchAll(() => supabaseClient.from("petty_cash_ledger").select("*").eq("family_id", family.id).eq("is_void", false).gte("transaction_date", from.value).lte("transaction_date", to.value).order("transaction_date").order("seq")),
+        run(supabaseClient.from("petty_cash_balances").select("*").eq("family_id", family.id))]);
       const cents = (r) => Math.round(Number(r.amount) * 100);
       const total = (rows, type) => rows.filter((r) => r.type === type).reduce((s, r) => s + cents(r), 0) / 100;
       const money = (v) => formatMoney(v, family.currency);
@@ -99,11 +98,11 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
       });
       return {
         title: "Family Money Report",
-        summary: [["Petty cash received", money(total(cash, "cash_in"))], ["Petty cash spent", money(total(cash, "cash_out"))], ["Petty cash balance today", money(cashNow.balance)], ["Savings deposits", money(total(savings, "deposit"))], ["Savings withdrawals", money(total(savings, "withdrawal"))], ["Savings balance today", money(savingsNow.balance)]],
+        summary: [["Petty cash received", money(total(cash, "cash_in"))], ["Petty cash spent", money(total(cash, "cash_out"))], ["Petty cash balance today", money(cashNow.balance)]],
         sections: [{ title: "Petty cash by month", head: ["Month", "Cash in", "Cash out", "Difference"], rows: Object.entries(months).map(([m, [i, o]]) => [monthLabel(m), money(i / 100), money(o / 100), money((i - o) / 100)]) },
           { title: "Spending by category", head: ["Category", "Spent"], rows: Object.entries(byCategory).sort((a, b) => b[1] - a[1]).map(([c, v]) => [c, money(v / 100)]) }],
-        head: ["Date", "Account", "Description", "Type", "Amount"], columnStyles: { 4: { halign: "right" } },
-        rows: [...cash.map((r) => ["Petty cash", r]), ...savings.map((r) => ["Savings", r])].sort((a, b) => a[1].transaction_date.localeCompare(b[1].transaction_date)).map(([account, r]) => ({ date: r.transaction_date, cells: [pdfDate(r.transaction_date), account, r.description, capitalize(r.type), money(r.amount)] })),
+        head: ["Date", "Description", "Type", "Amount"], columnStyles: { 3: { halign: "right" } },
+        rows: cash.map((r) => ({ date: r.transaction_date, cells: [pdfDate(r.transaction_date), r.description, capitalize(r.type), money(r.amount)] })),
       };
     },
   };

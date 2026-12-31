@@ -291,21 +291,18 @@ a.stat:hover { border-color: var(--primary); }
 .task-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; margin-bottom: 0; overflow-wrap: anywhere; }
 #entries .task-card { margin-bottom: 10px; }
 .task-card p { margin-top: 4px; }
-.task-card .card-actions, .doc-card .card-actions, .possession .card-actions { margin-top: 10px; }
+.task-card .card-actions, .doc-card .card-actions { margin-top: 10px; }
 .comment { padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
 
-/* ---------- Members, achievements, announcements ---------- */
+/* ---------- Members and documents ---------- */
 img.avatar { object-fit: cover; }
 .member-stats { grid-column: 1 / -1; }
-.member-stats dl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 0 8px; text-align: center; }
+.member-stats dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 8px; text-align: center; }
 .member-stats div { display: flex; flex-direction: column-reverse; }
 .member-stats dt { font-size: 0.75rem; color: var(--text-muted); }
 .member-stats dd { margin: 0; font-size: 1.15rem; font-weight: 700; }
-.suggestions { margin-bottom: 20px; border-color: #dfb48f; }
-.award, .doc-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; overflow-wrap: anywhere; }
-.award > .lucide, .doc-card > .lucide { width: 28px; height: 28px; color: var(--accent); }
-.post { overflow-wrap: anywhere; }
-.post-body { margin-top: 10px; white-space: pre-line; }
+.doc-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; overflow-wrap: anywhere; }
+.doc-card > .lucide { width: 28px; height: 28px; color: var(--accent); }
 
 /* ---------- Gallery, uploads, viewer ---------- */
 .masonry { columns: 4 220px; column-gap: 14px; }
@@ -344,14 +341,6 @@ progress { width: 100%; accent-color: var(--primary); }
 .viewer-meta, .viewer .btn-link { color: #c9cfca; font-size: 0.9rem; }
 .preview { display: block; width: 100%; border: 0; border-radius: 10px; }
 iframe.preview { height: 65dvh; margin-bottom: 10px; }
-.big-photo { margin: 0 0 14px; }
-.possession { display: grid; align-content: start; gap: 6px; overflow-wrap: anywhere; }
-.possession-photo { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #ebe6dc; cursor: zoom-in; }
-.possession-photo.media-blank { display: grid; cursor: default; }
-.possession-photo img { width: 100%; height: 100%; object-fit: cover; }
-.possession-photo .pill { position: absolute; right: 8px; bottom: 8px; }
-.possession .value { font-size: 1.15rem; font-weight: 700; }
-.possession > .pill { justify-self: start; }
 
 /* ---------- Analytics and reports ---------- */
 .chart { position: relative; height: 260px; }

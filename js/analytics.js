@@ -29,7 +29,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
       <section class="card"><h2 id="trend-title">Completion trend</h2><div class="chart"><canvas id="trend-chart" role="img" aria-label="Completion rate over time"></canvas></div></section>
       <section class="card"><h2>Activities by category</h2><div class="chart"><canvas id="category-chart" role="img" aria-label="Activities by category"></canvas></div></section>
       <section class="card"><h2>Who ticked activities as completed</h2><div id="attribution"></div></section>
-      <section class="card"><h2>Achievement trend</h2><div class="chart"><canvas id="award-chart" role="img" aria-label="Achievements over time"></canvas></div></section>
     </div>`;
   const from = document.getElementById("f-from");
   const to = document.getElementById("f-to");
@@ -48,10 +47,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
 
   async function load() {
     if (!from.value || !to.value || to.value < from.value) throw new Error("Choose a valid date range.");
-    const [all, awards] = await Promise.all([
-      fetchAll(() => supabaseClient.from("task_overview").select("*").eq("family_id", family.id).neq("status", "cancelled").gte("original_date", from.value).lte("original_date", to.value).order("original_date").order("seq")),
-      fetchAll(() => supabaseClient.from("member_achievements").select("id, awarded_on").eq("family_id", family.id).eq("status", "awarded").gte("awarded_on", from.value).lte("awarded_on", to.value).order("awarded_on").order("id")),
-    ]);
+    const all = await fetchAll(() => supabaseClient.from("task_overview").select("*").eq("family_id", family.id).neq("status", "cancelled").gte("original_date", from.value).lte("original_date", to.value).order("original_date").order("seq"));
     all.forEach((t) => {
       const allowed = Math.round((new Date(t.due_date) - new Date(t.planned_date)) / 86400000);
       t.deadline = toDateString(addDays(new Date(t.original_date + "T00:00:00"), allowed));
@@ -72,7 +68,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
     const card = (value, label) => `<div class="stat"><strong>${escapeHtml(value)}</strong><span>${label}</span></div>`;
     document.getElementById("cards").innerHTML = card(tasks.length, "Planned activities") + card(completed.length, "Completed") + card(count("pending"), "Pending") + card(count("overdue"), "Overdue")
       + card(tasks.length ? `${percent(completed.length, tasks.length)}%` : "-", "Family completion rate") + card(best?.done ? `${best.name} (${percent(best.done, best.total)}%)` : "-", "Best category")
-      + card(completed.length - late, "Completed on time") + card(late, "Completed late") + card(awards.length, "Achievements");
+      + card(completed.length - late, "Completed on time") + card(late, "Completed late");
 
     drawTimeline(all);
 
@@ -104,7 +100,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
       options: { interaction: { mode: "index", intersect: false }, plugins: { tooltip: { callbacks: { label: (c) => `${c.formattedValue}% completed` } } }, scales: { y: { ...countAxis, max: 100, ticks: { callback: (v) => `${v}%` } }, x: plainAxis } },
     });
     chart("category-chart", { type: "bar", data: { labels: byCategory.map((c) => c.name), datasets: [{ label: "Completed", data: byCategory.map((c) => c.done), backgroundColor: CHART_COLORS.completed }, { label: "Not completed", data: byCategory.map((c) => c.total - c.done), backgroundColor: "#cfc8ba" }].map((d) => ({ ...d, borderRadius: 4, maxBarThickness: 26, borderColor: CHART_COLORS.surface, borderWidth: 1 })) }, options: { indexAxis: "y", plugins: { legend: { display: true, position: "bottom" } }, scales: { x: { ...countAxis, stacked: true }, y: { ...plainAxis, stacked: true } } } });
-    chart("award-chart", { type: "bar", data: { labels: bucketLabels, datasets: [{ label: "Achievements", data: buckets.map((b) => awards.filter((a) => bucketOf(a.awarded_on) === b).length), backgroundColor: CHART_COLORS.completed, borderRadius: 4, maxBarThickness: 32 }] }, options: { scales: { y: countAxis, x: plainAxis } } });
 
     // Who pressed the button, as opposed to who the task was for.
     const tickers = {};
