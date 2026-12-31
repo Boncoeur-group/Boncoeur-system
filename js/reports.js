@@ -16,7 +16,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
   document.querySelector(".page-content").innerHTML = `
     <div class="page-head"><div><h1>Reports</h1><p class="text-muted">${parent ? "Create, print, save or publish a report." : "Reports the parents have published."}</p></div></div>
     ${parent ? `<div class="toolbar filters no-print"><label>Report<select id="f-kind">${optionsHtml({ activity: "Activities", family: "Family life", financial: "Money (parents only)" })}</select></label>
-      <label>From<input type="date" id="f-from" value="${today.slice(0, 8)}01" /></label><label>To<input type="date" id="f-to" value="${today}" /></label></div>
+      <label>Period<select id="f-period">${optionsHtml(PERIODS, "month")}</select></label></div>
     <section class="card report" id="report"></section>
     <div class="page-actions section no-print"><button type="button" class="btn btn-auto" id="pdf">Download PDF</button><button type="button" class="btn btn-auto btn-secondary" id="print">Print</button><button type="button" class="btn btn-auto btn-secondary" id="publish">Publish</button></div>` : ""}
     <section class="section no-print"><h2>Published reports</h2><ul id="published" class="stack"></ul></section>`;
@@ -45,8 +45,9 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
 
   // ---------- Live reports ----------
   const kind = document.getElementById("f-kind");
-  const from = document.getElementById("f-from");
-  const to = document.getElementById("f-to");
+  const period = document.getElementById("f-period");
+  const from = {};
+  const to = {};
 
   const builders = {
     async activity() {
@@ -90,17 +91,14 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
       const total = (rows, type) => rows.filter((r) => r.type === type).reduce((s, r) => s + cents(r), 0) / 100;
       const money = (v) => formatMoney(v, family.currency);
       const months = {};
-      const byCategory = {};
       cash.forEach((r) => {
         const m = (months[r.transaction_date.slice(0, 7)] ||= [0, 0]);
         m[r.type === "cash_in" ? 0 : 1] += cents(r);
-        if (r.type === "cash_out") byCategory[r.category_name || "No category"] = (byCategory[r.category_name || "No category"] || 0) + cents(r);
       });
       return {
         title: "Family Money Report",
         summary: [["Petty cash received", money(total(cash, "cash_in"))], ["Petty cash spent", money(total(cash, "cash_out"))], ["Petty cash balance today", money(cashNow.balance)]],
-        sections: [{ title: "Petty cash by month", head: ["Month", "Cash in", "Cash out", "Difference"], rows: Object.entries(months).map(([m, [i, o]]) => [monthLabel(m), money(i / 100), money(o / 100), money((i - o) / 100)]) },
-          { title: "Spending by category", head: ["Category", "Spent"], rows: Object.entries(byCategory).sort((a, b) => b[1] - a[1]).map(([c, v]) => [c, money(v / 100)]) }],
+        sections: [{ title: "Petty cash by month", head: ["Month", "Cash in", "Cash out", "Difference"], rows: Object.entries(months).map(([m, [i, o]]) => [monthLabel(m), money(i / 100), money(o / 100), money((i - o) / 100)]) }],
         head: ["Date", "Description", "Type", "Amount"], columnStyles: { 3: { halign: "right" } },
         rows: cash.map((r) => ({ date: r.transaction_date, cells: [pdfDate(r.transaction_date), r.description, capitalize(r.type), money(r.amount)] })),
       };
@@ -108,17 +106,23 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async ({ fami
   };
 
   const tableHtml = (head, rows) => `<div class="table-wrap"><table class="data-table"><thead><tr>${head.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const startLoad = newestOnly();
   async function load() {
-    if (!from.value || !to.value || to.value < from.value) throw new Error("Choose a valid date range.");
-    report = { family, from: from.value, to: to.value, maxPages: 3, groupByDate: true, ...(await builders[kind.value]()) };
+    const isNewest = startLoad();
+    const publish = document.getElementById("publish");
+    publish.hidden = true;
+    ({ from: from.value, to: to.value } = periodRange(period.value, family));
+    const built = { family, from: from.value, to: to.value, maxPages: 3, groupByDate: true, ...(await builders[kind.value]()) };
+    if (!isNewest()) return;
+    report = built;
     const newest = report.rows.slice(-100).reverse();
-    document.getElementById("publish").hidden = kind.value === "financial";
+    publish.hidden = kind.value === "financial";
     document.getElementById("report").innerHTML = `<h2>${report.title}</h2><p class="text-muted">${escapeHtml(family.name)} · ${formatDay(report.from)} to ${formatDay(report.to)} · Generated ${formatDateTime(new Date())}</p>
       ${facts(report.summary)}${report.sections.filter((s) => s.rows.length).map((s) => `<h3>${s.title}</h3>${tableHtml(s.head, s.rows)}`).join("")}
       <h3>Records, newest first</h3>${newest.length ? tableHtml(report.head, newest.map((r) => r.cells)) : '<p class="empty-note">No records in this period.</p>'}${report.rows.length > 100 ? `<p class="text-muted">Showing the newest 100 of ${report.rows.length}.</p>` : ""}`;
   }
   const safeLoad = () => load().catch((error) => { report = null; document.getElementById("report").innerHTML = `<p class="error-message">${escapeHtml(friendlyError(error))}</p>`; });
-  [kind, from, to].forEach((el) => el.addEventListener("change", safeLoad));
+  [kind, period].forEach((el) => el.addEventListener("change", safeLoad));
   document.getElementById("pdf").addEventListener("click", () => { if (report) buildReport(report).save(`${report.title.toLowerCase().replace(/ /g, "-")}-${report.from}.pdf`); });
   document.getElementById("print").addEventListener("click", () => window.print());
   document.getElementById("publish").addEventListener("click", () => openFormDialog({

@@ -275,8 +275,6 @@ a.stat:hover { border-color: var(--primary); }
 .row-task td:first-child { box-shadow: inset 4px 0 #d99b6c; }
 .row-birthday td:first-child { box-shadow: inset 4px 0 #cdb04a; }
 .row-personal td:first-child { box-shadow: inset 4px 0 #8a9cbd; }
-.is-void { opacity: 0.6; }
-.is-void strong { text-decoration: line-through; }
 .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .cal-head { padding: 8px; text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
 .cal-day { display: flex; flex-direction: column; gap: 3px; min-height: 108px; padding: 6px; border: 0; border-top: 1px solid var(--border); border-left: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

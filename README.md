@@ -23,7 +23,6 @@ js/supabase.js         the shared Supabase client
 js/utils.js            helpers: escaping, forms, dates, errors
 js/auth.js, js/nav.js  session check and navigation
 js/pdf-report.js       PDF reports and their page limits
-js/ledger.js           the petty cash ledger
 js/<page>.js           one script per page
 supabase/migrations/   database schema, in order
 supabase/functions/    child-login: logins for children without an email; accept-invite: accounts from invitation links

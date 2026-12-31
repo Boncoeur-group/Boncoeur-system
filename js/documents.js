@@ -10,20 +10,23 @@ const DOCUMENT_VISIBILITY = { parents: "Parents only", kids: "Parents and kids" 
 
 document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async ({ family, role }) => {
   const parent = role === "parent";
-  const state = { page: 1, category: "", search: "" };
+  const state = { page: 1, search: "" };
   let docs = [];
   document.querySelector(".page-content").innerHTML = `
     <div class="page-head"><div><h1>Documents</h1><p class="text-muted" id="count"></p></div>${parent ? '<div class="page-actions"><button type="button" class="btn btn-auto" id="upload">Upload documents</button></div>' : ""}</div>
-    <div class="toolbar filters"><label>Category<select id="f-category">${optionsHtml({ "": "All", ...DOCUMENT_CATEGORIES })}</select></label><label>Search<input type="search" id="f-search" placeholder="Name or caption" /></label></div>
+    <div class="toolbar filters"><label>Search<input type="search" id="f-search" placeholder="Name, caption or category" /></label></div>
     <ul id="documents" class="stack"></ul><div id="pages"></div>`;
   const listEl = document.getElementById("documents");
 
+  const startLoad = newestOnly();
   async function load() {
+    const isNewest = startLoad();
     let query = supabaseClient.from("documents").select("*", { count: "exact" }).eq("family_id", family.id);
-    if (state.category) query = query.eq("category", state.category);
-    const text = state.search.trim().replace(/[%_,()."\\*:]/g, "_");
-    if (text) query = query.or(`display_name.ilike.%${text}%,original_name.ilike.%${text}%,caption.ilike.%${text}%`);
+    const text = searchPattern(state.search);
+    const kinds = keysMatching(DOCUMENT_CATEGORIES, state.search);
+    if (text) query = query.or(`display_name.ilike.%${text}%,original_name.ilike.%${text}%,caption.ilike.%${text}%${kinds.length ? `,category.in.(${kinds})` : ""}`);
     const result = await fetchPage(query.order("uploaded_at", { ascending: false }).order("id"), state.page);
+    if (!isNewest()) return;
     if (result.pastEnd) { state.page -= 1; return load(); }
     docs = result.rows;
     document.getElementById("count").textContent = `${result.total} document${result.total === 1 ? "" : "s"}, newest first`;
@@ -121,9 +124,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
       await load();
     });
   });
-  document.getElementById("f-category").addEventListener("change", (e) => { state.category = e.target.value; state.page = 1; safeLoad(); });
-  let timer;
-  document.getElementById("f-search").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => { state.search = e.target.value; state.page = 1; safeLoad(); }, 300); });
+  wireSearch(document.getElementById("f-search"), (text) => { state.search = text; state.page = 1; safeLoad(); });
   document.getElementById("upload")?.addEventListener("click", openUpload);
   await load();
 }));

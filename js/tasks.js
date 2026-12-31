@@ -21,12 +21,10 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
     <div class="toolbar filters">
       <label>Show<select id="f-show">${optionsHtml({ open: "To do", verify: parent ? "Waiting for your check" : "Waiting for a check", overdue: "Overdue", completed: "Completed", cancelled: "Cancelled", all: "All" })}</select></label>
       ${parent ? `<label>Assigned to<select id="f-member">${optionsHtml({ "": "Anyone", everyone: "Everyone tasks", ...Object.fromEntries(kidsOf(household).map((k) => [k.id, k.full_name])) })}</select></label>` : ""}
-      <label>Category<select id="f-category">${optionsHtml({ "": "All", ...TASK_CATEGORIES })}</select></label>
     </div>
     <ul id="task-list" class="stack"></ul>`;
   const listEl = document.getElementById("task-list");
   const show = document.getElementById("f-show");
-  const category = document.getElementById("f-category");
   const who = document.getElementById("f-member");
   const asked = new URLSearchParams(window.location.search).get("show");
   if (asked && [...show.options].some((o) => o.value === asked)) show.value = asked;
@@ -43,7 +41,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
       open: (t) => ["pending", "in_progress"].includes(t.status), verify: (t) => t.verification_status === "awaiting",
       overdue: (t) => t.display_status === "overdue", completed: (t) => t.status === "completed", cancelled: (t) => t.status === "cancelled", all: () => true,
     };
-    let rows = tasks.filter(tests[show.value]).filter((t) => !category.value || t.category === category.value);
+    let rows = tasks.filter(tests[show.value]);
     if (who?.value) rows = rows.filter((t) => (who.value === "everyone" ? !t.assigned_to : t.assigned_to === who.value));
     if (["completed", "all"].includes(show.value)) rows = rows.slice().reverse();
     listEl.innerHTML = rows.length ? rows.slice(0, 200).map(taskHtml).join("") + (rows.length > 200 ? '<li class="empty-note">Showing the first 200. Use the filters to narrow the list.</li>' : "")
@@ -102,7 +100,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
       default: return undefined;
     }
   });
-  [show, category, who].filter(Boolean).forEach((el) => el.addEventListener("change", draw));
+  [show, who].filter(Boolean).forEach((el) => el.addEventListener("change", draw));
   document.getElementById("add-task")?.addEventListener("click", () => openTaskForm({ family, household, date: today, onSaved: load }));
 
   await load();

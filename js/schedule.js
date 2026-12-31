@@ -11,7 +11,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
   const parent = role === "parent";
   const today = toDateString(familyToday(family));
   const household = await loadHousehold(family);
-  const state = { view: "week", date: today, member: "", category: "", status: "", personal: false };
+  const state = { view: "week", date: today, member: "", status: "", personal: false };
   let items = [];
   await ensureRepeating(family);
 
@@ -29,7 +29,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
     </div>
     <div class="toolbar filters">
       <label>Member<select id="f-member">${optionsHtml({ "": "Everyone", ...Object.fromEntries(household.map((m) => [m.id, m.full_name])) })}</select></label>
-      <label>Category<select id="f-category">${optionsHtml({ "": "All", ...TASK_CATEGORIES, ...EVENT_CATEGORIES })}</select></label>
       <label>Status<select id="f-status">${optionsHtml({ "": "All", pending: "Pending", in_progress: "In progress", completed: "Completed", overdue: "Overdue" })}</select></label>
       ${parent ? `<label class="check"><input type="checkbox" id="f-personal" /><span>Show my personal schedule</span></label>` : ""}
     </div>
@@ -52,16 +51,20 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
 
   const visible = () => items.filter((i) =>
     (!state.member || i.member_id === state.member || i.assigned_name === "Everyone" || (i.item_type === "event" && i.assigned_name.split(", ").includes(household.find((m) => m.id === state.member).full_name)))
-    && (!state.category || i.category === state.category) && (!state.status || i.status === state.status));
+    && (!state.status || i.status === state.status));
 
+  const startLoad = newestOnly();
   async function load() {
+    const isNewest = startLoad();
     const [from, to] = range();
-    items = await loadSchedule(family, from, to);
+    let found = await loadSchedule(family, from, to);
     if (state.personal) {
       const own = await run(supabaseClient.from("personal_schedules").select("*").eq("family_id", family.id).gte("schedule_date", from).lte("schedule_date", to).order("seq"));
-      items = items.concat(own.map((p) => ({ item_type: "personal", item_id: p.id, seq: p.seq, title: p.title, item_date: p.schedule_date, end_date: p.schedule_date, category: p.category, member_id: p.member_id, assigned_name: household.find((m) => m.id === p.member_id)?.full_name || member.full_name, status: p.is_done ? "completed" : "pending" })))
+      found = found.concat(own.map((p) => ({ item_type: "personal", item_id: p.id, seq: p.seq, title: p.title, item_date: p.schedule_date, end_date: p.schedule_date, category: p.category, member_id: p.member_id, assigned_name: household.find((m) => m.id === p.member_id)?.full_name || member.full_name, status: p.is_done ? "completed" : "pending" })))
         .sort((a, b) => a.item_date.localeCompare(b.item_date) || (a.seq ?? Infinity) - (b.seq ?? Infinity));
     }
+    if (!isNewest()) return;
+    items = found;
     draw();
   }
   const safeLoad = () => load().catch((error) => { viewEl.innerHTML = `<p class="error-message">${escapeHtml(friendlyError(error))}</p>`; });
@@ -119,7 +122,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(HOUSEHOLD, async (
   }));
   document.getElementById("today-btn").addEventListener("click", () => setState({ date: today }));
   document.getElementById("date-input").addEventListener("change", (e) => { if (e.target.value) setState({ date: e.target.value }); });
-  [["f-member", "member"], ["f-category", "category"], ["f-status", "status"]].forEach(([id, key]) =>
+  [["f-member", "member"], ["f-status", "status"]].forEach(([id, key]) =>
     document.getElementById(id).addEventListener("change", (e) => { state[key] = e.target.value; draw(); }));
   document.getElementById("f-personal")?.addEventListener("change", (e) => setState({ personal: e.target.checked }));
 

@@ -229,6 +229,45 @@ async function runAction(button, action) {
   }
 }
 
+// One simple choice instead of two date boxes (reports, analytics).
+const PERIODS = { month: "This month", last_month: "Last month", days30: "Last 30 days", months3: "Last 3 months", year: "This year", last_year: "Last year" };
+
+function periodRange(period, family) {
+  const today = familyToday(family);
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const [from, to] = {
+    month: [new Date(y, m, 1), today], last_month: [new Date(y, m - 1, 1), new Date(y, m, 0)],
+    days30: [addDays(today, -29), today], months3: [new Date(y, m - 2, 1), today],
+    year: [new Date(y, 0, 1), today], last_year: [new Date(y - 1, 0, 1), new Date(y - 1, 11, 31)],
+  }[period];
+  return { from: toDateString(from), to: toDateString(to) };
+}
+
+// Characters with a meaning in the filter language become wildcards.
+function searchPattern(text) {
+  return text.trim().replace(/[%_,()."\\*:]/g, "_");
+}
+
+// Keys whose label contains the searched text, e.g. "birth" finds "Birthdays".
+function keysMatching(labels, text) {
+  const wanted = text.trim().toLowerCase();
+  return wanted ? Object.keys(labels).filter((k) => labels[k].toLowerCase().includes(wanted)) : [];
+}
+
+function wireSearch(input, onSearch) {
+  let timer;
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => onSearch(input.value), 300); });
+}
+
+// Quick changes can start several loads at once, and an older one may
+// finish last. Call the result when a load starts; the check it returns
+// says whether that load is still the newest, so its answer may be shown.
+function newestOnly() {
+  let newest = 0;
+  return () => { const mine = ++newest; return () => mine === newest; };
+}
+
 function openedWithNew() {
   return new URLSearchParams(window.location.search).has("new");
 }

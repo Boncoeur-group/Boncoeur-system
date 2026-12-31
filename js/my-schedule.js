@@ -14,15 +14,21 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
   document.querySelector(".page-content").innerHTML = `
     <div class="page-head"><div><h1>My schedule</h1><p class="text-muted">Only you see this, except entries you share with the other parent.</p></div>
       <div class="page-actions"><button type="button" class="btn btn-auto" id="add-entry">Add an entry</button></div></div>
-    <div class="toolbar filters"><label>From<input type="date" id="f-from" value="${today}" /></label><label>To<input type="date" id="f-to" value="${toDateString(addDays(familyToday(family), 30))}" /></label></div>
+    <div class="toolbar filters"><label>Search<input type="search" id="f-search" placeholder="Also finds past entries" /></label></div>
     <div id="entries"></div>`;
   const listEl = document.getElementById("entries");
-  const from = document.getElementById("f-from");
-  const to = document.getElementById("f-to");
+  const search = document.getElementById("f-search");
 
+  const startLoad = newestOnly();
   async function load() {
-    entries = await run(supabaseClient.from("personal_schedules").select("*").eq("family_id", family.id)
-      .gte("schedule_date", from.value || today).lte("schedule_date", to.value || "9999-12-31").order("schedule_date").order("seq"));
+    const isNewest = startLoad();
+    // Today onwards; a search also looks through past days.
+    const text = searchPattern(search.value);
+    let query = supabaseClient.from("personal_schedules").select("*").eq("family_id", family.id);
+    query = text ? query.or(`title.ilike.%${text}%,description.ilike.%${text}%`).order("schedule_date", { ascending: false }) : query.gte("schedule_date", today).order("schedule_date");
+    const found = await run(query.order("seq").limit(200));
+    if (!isNewest()) return;
+    entries = found;
     let last = "";
     listEl.innerHTML = entries.length ? entries.map((e) => {
       const heading = e.schedule_date !== last ? `<h2 class="day-heading">${formatDay(e.schedule_date)}${e.schedule_date === today ? " · Today" : ""}</h2>` : "";
@@ -34,7 +40,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
         <div><h3>${escapeHtml(e.title)}</h3><p class="text-muted">${PERSONAL_CATEGORIES[e.category]}${mine ? (e.is_shared ? " · Shared" : "") : ` · Shared by ${escapeHtml(owner)}`}</p>
         ${e.description ? `<p>${escapeHtml(e.description)}</p>` : ""}
         ${mine ? `<div class="card-actions"><button type="button" class="btn-link" data-edit="${e.id}">Edit</button><button type="button" class="btn-link" data-delete="${e.id}">Delete</button></div>` : ""}</div></div>`;
-    }).join("") : '<div class="card empty-state"><p>Nothing planned in this period.</p></div>';
+    }).join("") : `<div class="card empty-state"><p>${text ? "Nothing found." : "Nothing planned."}</p></div>`;
   }
 
   const openForm = (entry) => openFormDialog({
@@ -55,7 +61,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
   });
 
   document.getElementById("add-entry").addEventListener("click", () => openForm());
-  [from, to].forEach((el) => el.addEventListener("change", () => runAction(el, load)));
+  wireSearch(search, () => load().catch((error) => alert(friendlyError(error))));
   listEl.addEventListener("change", (e) => {
     if (e.target.dataset.done) runAction(e.target, async () => { await run(supabaseClient.from("personal_schedules").update({ is_done: e.target.checked }).eq("id", e.target.dataset.done)); await load(); });
   });

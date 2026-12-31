@@ -11,7 +11,7 @@ const VISIBILITY = { private: "Private family", visitors: "Shared with visitors"
 document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (session) => {
   const { family, role } = session;
   const parent = role === "parent";
-  const state = { page: 1, category: "", album: "", search: "" };
+  const state = { page: 1, search: "" };
   let items = [];
   let urls = {};
   let categories = [];
@@ -22,8 +22,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
     <div class="page-head"><div><h1>Gallery</h1><p class="text-muted" id="count"></p></div>
       ${parent ? '<div class="page-actions"><button type="button" class="btn btn-auto btn-secondary" id="organise">Albums and categories</button><button type="button" class="btn btn-auto" id="upload">Upload</button></div>' : ""}</div>
     <div class="toolbar filters">
-      <label>Category<select id="f-category"></select></label><label>Album<select id="f-album"></select></label>
-      <label>Search<input type="search" id="f-search" placeholder="Title, caption or place" /></label>
+      <label>Search<input type="search" id="f-search" placeholder="Caption, place, album or category" /></label>
     </div>
     <div class="masonry" id="media"></div><div id="pages"></div>`;
   const grid = document.getElementById("media");
@@ -33,26 +32,29 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
       run(supabaseClient.from("photo_categories").select("*").eq("family_id", family.id).order("created_at").order("name")),
       run(supabaseClient.from("albums").select("*").eq("family_id", family.id).order("title")),
     ]);
-    document.getElementById("f-category").innerHTML = optionsHtml({ "": "All", ...Object.fromEntries(categories.map((c) => [c.id, c.name])) }, state.category);
-    document.getElementById("f-album").innerHTML = optionsHtml({ "": "All", ...Object.fromEntries(albums.map((a) => [a.id, a.title])) }, state.album);
   }
 
   async function fetchItems(page) {
-    let query = supabaseClient.from("memories").select(state.album ? "*, album_memories!inner(album_id)" : "*", { count: "exact" }).eq("family_id", family.id);
-    if (state.album) query = query.eq("album_memories.album_id", state.album);
-    if (state.category) query = query.eq("category_id", state.category);
-    // Characters with a meaning in the filter language become wildcards.
-    const text = state.search.trim().replace(/[%_,()."\\*:]/g, "_");
-    if (text) query = query.or(`title.ilike.%${text}%,caption.ilike.%${text}%,location.ilike.%${text}%`);
+    const text = searchPattern(state.search);
+    const inCategories = keysMatching(Object.fromEntries(categories.map((c) => [c.id, c.name])), state.search);
+    const inAlbums = keysMatching(Object.fromEntries(albums.map((a) => [a.id, a.title])), state.search);
+    let query = supabaseClient.from("memories").select(inAlbums.length ? "*, album_memories(album_id)" : "*", { count: "exact" }).eq("family_id", family.id);
+    if (inAlbums.length) query = query.in("album_memories.album_id", inAlbums);
+    if (text) query = query.or(`title.ilike.%${text}%,caption.ilike.%${text}%,location.ilike.%${text}%${inCategories.length ? `,category_id.in.(${inCategories})` : ""}${inAlbums.length ? ",album_memories.not.is.null" : ""}`);
     return fetchPage(query.order("uploaded_at", { ascending: false }).order("id"), page);
   }
 
+  const startLoad = newestOnly();
   async function load() {
+    const isNewest = startLoad();
     const result = await fetchItems(state.page);
+    if (!isNewest()) return undefined;
     if (result.pastEnd) { state.page -= 1; return load(); }
+    const links = await signedUrls(MEDIA_BUCKET, result.rows.map((m) => m.thumb_path));
+    if (!isNewest()) return undefined;
     items = result.rows;
     total = result.total;
-    urls = await signedUrls(MEDIA_BUCKET, items.map((m) => m.thumb_path));
+    urls = links;
     document.getElementById("count").textContent = `${total} item${total === 1 ? "" : "s"}, newest first`;
     grid.innerHTML = items.length ? items.map((m, i) => `<figure class="media-card"><button type="button" data-open="${i}" aria-label="Open ${escapeHtml(m.title || m.caption || m.media_type)}">
         ${urls[m.thumb_path] ? `<img src="${escapeHtml(urls[m.thumb_path])}" alt="${escapeHtml(m.caption || m.title || "Family photo")}" loading="lazy" />` : '<span class="media-blank"><i data-lucide="video"></i></span>'}
@@ -270,7 +272,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
       if (table && confirm(d.deleteAlbum ? "Delete this album? Its photos stay in the gallery." : "Delete this category? It must be empty.")) {
         await runAction(e.target, async () => {
           await run(supabaseClient.from(table).delete().eq("id", d.deleteAlbum || d.deleteCategory));
-          if ([state.album, state.category].includes(d.deleteAlbum || d.deleteCategory)) Object.assign(state, { album: "", category: "", page: 1 });
           dialog.close();
           await refresh();
         });
@@ -279,9 +280,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(ALL, async (sessio
   }
 
   grid.addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) openViewer(Number(b.dataset.open)); });
-  [["f-category", "category"], ["f-album", "album"]].forEach(([id, key]) => document.getElementById(id).addEventListener("change", (e) => { state[key] = e.target.value; state.page = 1; safeLoad(); }));
-  let timer;
-  document.getElementById("f-search").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => { state.search = e.target.value; state.page = 1; safeLoad(); }, 300); });
+  wireSearch(document.getElementById("f-search"), (text) => { state.search = text; state.page = 1; safeLoad(); });
   document.getElementById("upload")?.addEventListener("click", openUpload);
   document.getElementById("organise")?.addEventListener("click", openOrganise);
   await loadLists();

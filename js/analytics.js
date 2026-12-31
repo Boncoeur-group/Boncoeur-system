@@ -19,7 +19,7 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
   const charts = {};
   document.querySelector(".page-content").innerHTML = `
     <div class="page-head"><div><h1>Analytics</h1><p class="text-muted">How the family's activities are going.</p></div></div>
-    <div class="toolbar filters"><label>From<input type="date" id="f-from" value="${toDateString(addDays(familyToday(family), -29))}" /></label><label>To<input type="date" id="f-to" value="${today}" /></label></div>
+    <div class="toolbar filters"><label>Period<select id="f-period">${optionsHtml(PERIODS, "days30")}</select></label></div>
     <div id="error" class="error-message"></div>
     <div class="stats" id="cards"></div>
     <div class="chart-grid">
@@ -30,8 +30,9 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
       <section class="card"><h2>Activities by category</h2><div class="chart"><canvas id="category-chart" role="img" aria-label="Activities by category"></canvas></div></section>
       <section class="card"><h2>Who ticked activities as completed</h2><div id="attribution"></div></section>
     </div>`;
-  const from = document.getElementById("f-from");
-  const to = document.getElementById("f-to");
+  const period = document.getElementById("f-period");
+  const from = {};
+  const to = {};
 
   function chart(id, config) {
     charts[id]?.destroy();
@@ -45,9 +46,12 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
   const percent = (part, whole) => (whole ? Math.round((100 * part) / whole) : null);
   const smallTable = (head, rows) => `<div class="table-wrap"><table class="data-table compact"><thead><tr>${head.map((h, i) => `<th${i ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ""}>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 
+  const startLoad = newestOnly();
   async function load() {
-    if (!from.value || !to.value || to.value < from.value) throw new Error("Choose a valid date range.");
+    const isNewest = startLoad();
+    ({ from: from.value, to: to.value } = periodRange(period.value, family));
     const all = await fetchAll(() => supabaseClient.from("task_overview").select("*").eq("family_id", family.id).neq("status", "cancelled").gte("original_date", from.value).lte("original_date", to.value).order("original_date").order("seq"));
+    if (!isNewest()) return;
     all.forEach((t) => {
       const allowed = Math.round((new Date(t.due_date) - new Date(t.planned_date)) / 86400000);
       t.deadline = toDateString(addDays(new Date(t.original_date + "T00:00:00"), allowed));
@@ -145,6 +149,6 @@ document.addEventListener("DOMContentLoaded", () => startPage(PARENT, async ({ f
   }
 
   const safeLoad = () => load().then(() => { document.getElementById("error").textContent = ""; }, (error) => { console.error(error); document.getElementById("error").textContent = friendlyError(error); });
-  [from, to].forEach((el) => el.addEventListener("change", safeLoad));
+  period.addEventListener("change", safeLoad);
   await safeLoad();
 }));
